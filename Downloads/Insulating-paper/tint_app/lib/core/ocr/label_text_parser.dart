@@ -23,6 +23,7 @@ class LabelTextParser {
     // >>> RULE_BUILDER_TRIGGERS
     'WINDOW',
     'FILMS',
+    'VLL', // VLT 被 OCR 讀成 VLL（V-KOOL UXM70 實機案例）
     // <<< RULE_BUILDER_TRIGGERS
   ];
 
@@ -30,13 +31,31 @@ class LabelTextParser {
   //
   // 規則：text.replaceAll(key, value)，在分割 token 前先把 OCR 常見誤讀字串
   // 修正成正確品牌字。例：'CPX' → 'CLEARPLEX'（normalize 後可匹配 'Clear Plex'）。
+  //
+  // 取代值可以含空白（取代發生在分割 token 之前），用來把 OCR 黏在一起的
+  // 「廠牌+型號」切開，例：'DERNMTT5-50' → 'DENO MTT5-50'。
+  // 注意：套用順序 = 宣告順序，長的 key 必須排在短 key 前面
+  //      （'DERNO' 要先於 'DERN'，否則 'DERNO' 會被切成 'DENO O'）。
   static const _ocrReplacements = <String, String>{
     'CPX': 'CLEARPLEX',
     // >>> RULE_BUILDER_REPLACEMENTS
     '550': 'S50',
     'G570': 'GS70',
+    'DERNO': 'DENO',
+    'DERN': 'DENO ',
     // <<< RULE_BUILDER_REPLACEMENTS
   };
+
+  // token 可保留的字元（其餘視為 OCR 讀不出，改記成萬用字元）
+  static final _patternKeep = RegExp(r'[A-Z0-9\-一-鿿㐀-䶿]');
+
+  // 整個 word 就是可見光率：76.0%、>40、40% …（用於步驟 4c 鄰接判斷）
+  static final _pureRateWord = RegExp(r'^[-\s]*[<>]?\s*\d+(?:\.\d+)?\s*%?$');
+  // 2~4 個字母的短字（VLT/VLL/VEL 這類標籤字）
+  static final _shortAlphaWord = RegExp(r'^[A-Z]{2,4}$');
+
+  // 可見光率尾綴：-50%、>40%、>40、-75.1% …（用於步驟 4a 剝除）
+  static final _vltSuffix = RegExp(r'[-\s]*[<>]?\s*\d+(?:\.\d+)?\s*%?$');
 
   /// 依 OCR 文字中出現的品牌關鍵字，套用該品牌的「文字層級」特殊前處理。
   static String _applyBrandSpecialRules(String text) {
@@ -57,6 +76,13 @@ class LabelTextParser {
     'GLORY_70': 'GLORY G70', 'GLORY_55': 'GLORY G55', 'GLORY_45': 'GLORY G45',
     'CAT_70': 'CAT70',
   };
+
+  /// token 開頭黏著的 DENO 廠牌前綴長度；沒有可切的前綴時回傳 0。
+  static int _denoPrefixLen(String token) {
+    if (token.startsWith('DENO')) return token.length > 4 ? 4 : 0;
+    if (token.startsWith('DEN')) return token.length > 3 ? 3 : 0;
+    return 0;
+  }
 
   /// 依 OCR 文字中出現的品牌關鍵字，套用該品牌的「token 層級」特殊規則。
   static List<String> _applyBrandTokenRules(List<String> tokens, String rawUpper) {
@@ -82,7 +108,44 @@ class LabelTextParser {
         tokens.removeLast();
       }
     }
-    return tokens;
+
+    // DENO（丹龍）：點陣字體常把廠牌與型號黏成一個 token，在此切開。
+    //   DENOMT75-50 → DENO + MT75-50
+    //   logo 的 'o' 讀不出時：DENSSR40M → DENO + SSR40M
+    // 全部認證產品中 DEN 開頭的廠牌只有 DENO 一家，故此前綴切分不會誤傷別人。
+    if (tokens.any((t) => _denoPrefixLen(t) > 0)) {
+      final out = <String>[];
+      for (final t in tokens) {
+        final cut = _denoPrefixLen(t);
+        if (cut > 0) {
+          final rest = t.substring(cut).replaceAll(RegExp(r'^-+'), '');
+          if (!out.contains('DENO')) out.add('DENO');
+          if (rest.length >= 2 && !out.contains(rest)) out.add(rest);
+        } else if (!out.contains(t)) {
+          out.add(t);
+        }
+      }
+      tokens = out;
+    }
+
+    // 型號 token 重複了廠牌前綴（標貼寫 JTN-AR75，資料庫登記為「全能系列AR-7595」）
+    // → 額外保留去前綴版本，讓型號對得上。原 token 保留不動。
+    final extra = <String>[];
+    for (final token in tokens) {
+      for (final prefix in tokens) {
+        if (prefix == token || prefix.length < 2) continue;
+        if (!token.startsWith(prefix)) continue;
+        final rest =
+            token.substring(prefix.length).replaceAll(RegExp(r'^-+'), '');
+        if (rest.length >= 2 &&
+            RegExp(r'[A-Z]').hasMatch(rest) &&
+            !tokens.contains(rest) &&
+            !extra.contains(rest)) {
+          extra.add(rest);
+        }
+      }
+    }
+    return extra.isEmpty ? tokens : [...tokens, ...extra];
   }
 
   // ── 公開方法 ────────────────────────────────────────────────────
@@ -144,8 +207,30 @@ class LabelTextParser {
 
     // ── 步驟 4：逐 word 過濾 ──────────────────────────────────────
     final kept = <String>[];
+    // 與 words 等長：該位置保留下來的字串，被丟掉則為 null（供步驟 4c 判斷鄰接）
+    final keptPerWord = <String?>[];
     for (final word in words) {
       bool discard = false;
+
+      // 4a. 可見光率尾綴：OCR 常把型號與可見光率黏成一個 word
+      //     （ES50-50%、FS-70M-75.1%、EV70-70%）。此時只剝掉尾綴保留型號，
+      //     不要整個 word 丟掉。純粹是可見光率的 word（40%、>40）尾綴從
+      //     開頭就吃光，start == 0，仍交給下面的觸發字串規則整個移除。
+      if ((word.contains('%') || word.contains('>')) &&
+          !_triggers.any((t) => t.length > 1 && word.contains(t))) {
+        final m = _vltSuffix.firstMatch(word);
+        if (m != null && m.start > 0) {
+          final head = word
+              .substring(0, m.start)
+              .replaceAll(RegExp(r'[^A-Z0-9\-一-鿿㐀-䶿]'), '')
+              .replaceAll(RegExp(r'^-+|-+$'), '');
+          if (head.length >= 2 && RegExp(r'[A-Z]').hasMatch(head)) {
+            kept.add(head);
+            keptPerWord.add(head);
+            continue;
+          }
+        }
+      }
 
       // 觸發字串：含有 → 整個 word 移除
       for (final trigger in _triggers) {
@@ -161,11 +246,28 @@ class LabelTextParser {
       }
 
       if (!discard) kept.add(word);
+      keptPerWord.add(discard ? null : word);
+    }
+
+    // ── 步驟 4c：緊鄰「純可見光率」的短字母 token 降權 ───────────
+    //
+    // 標貼上可見光率前面那個字幾乎都是 VLT 標籤，而 OCR 每次讀錯的樣子都不同
+    // （VLT→VLL→VEL…），逐一加進忽略字串是打地鼠。改用位置判斷：
+    // 被整個丟掉的「純可見光率」word，其前一個 word 若是 2~4 個字母的短字，
+    // 就降到最低權重——不是丟掉，萬一它其實是型號的一部分仍算分。
+    // 注意：前一個 word 本身已被丟掉時（VLL 已在忽略字串內）不再往前找，
+    // 否則會誤傷真正的型號。
+    final lowPriority = <String>{};
+    for (int i = 1; i < words.length; i++) {
+      if (keptPerWord[i] != null || !_pureRateWord.hasMatch(words[i])) continue;
+      final prev = keptPerWord[i - 1];
+      if (prev != null && _shortAlphaWord.hasMatch(prev)) lowPriority.add(prev);
     }
 
     // ── 步驟 5 & 6：清理並建立最終 tokens ────────────────────────
     final tokens = <String>[];
     final seenNums = <String>{}; // 去除重複數字
+    final patterns = <String, String>{}; // token → 含萬用字元的樣式
 
     for (final word in kept) {
       // 保留英數字、連字符與繁體中文字元，清理其他特殊字元
@@ -180,13 +282,37 @@ class LabelTextParser {
         if (!seenNums.add(clean)) continue;
       }
 
+      // 被清掉的字元改記成萬用字元，避免「刪字」生出別的型號
+      // （AR?5 直接刪掉 '?' 會變成 AR5，剛好是 SUNMARK STAR55 的子字串）
+      final pattern = _buildWildcardPattern(word);
+      if (pattern != null) patterns.putIfAbsent(clean, () => pattern);
+
       if (!tokens.contains(clean)) tokens.add(clean);
     }
 
     // ── 步驟 7：廠牌條件式 token 規則（CAROYAL 補前綴、KORAAN 去尾數） ──
     final finalTokens = _applyBrandTokenRules(tokens, rawText.toUpperCase());
 
-    return ParsedLabel(tokens: finalTokens, rawText: rawText);
+    return ParsedLabel(
+      tokens: finalTokens,
+      rawText: rawText,
+      tokenPatterns: patterns,
+      lowPriorityTokens: lowPriority,
+    );
+  }
+
+  /// 把 OCR 讀不出而被清掉的字元換成萬用字元 `.?`，回傳可當 RegExp 用的樣式。
+  /// 完全沒有字元被清掉時回傳 null（代表不需要走萬用字元比對）。
+  ///
+  /// 例：'AR?5'  → 'AR.?5'（可對上「全能系列AR-7595」的 AR75）
+  ///     'CM50+' → 'CM50.?'（`.?` 可有可無，仍對得上 CM50）
+  static String? _buildWildcardPattern(String word) {
+    final buf = StringBuffer();
+    for (final ch in word.split('')) {
+      buf.write(_patternKeep.hasMatch(ch) ? ch : '.?');
+    }
+    final pattern = buf.toString().replaceAll(RegExp(r'^-+|-+$'), '');
+    return pattern.contains('.?') ? pattern : null;
   }
 }
 
@@ -196,9 +322,18 @@ class ParsedLabel {
   final List<String> tokens;
   final String rawText;
 
+  /// token → 含萬用字元 `.?` 的樣式，只有「OCR 有字元讀不出來」的 token 才有。
+  /// 例：OCR 讀到 'AR?5' → tokens 收 'AR5'，這裡收 'AR5' → 'AR.?5'。
+  final Map<String, String> tokenPatterns;
+
+  /// 緊鄰可見光率、疑似 VLT 標籤誤讀的 token（VLL、VEL…），領最低權重。
+  final Set<String> lowPriorityTokens;
+
   const ParsedLabel({
     required this.tokens,
     required this.rawText,
+    this.tokenPatterns = const {},
+    this.lowPriorityTokens = const {},
   });
 
   /// OCR 有擷取到有效內容
@@ -218,6 +353,71 @@ class ParsedLabel {
   static String _normalize(String s) =>
       s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9\u4E00-\u9FFF\u3400-\u4DBF]'), '');
 
+  /// 形近字歸一化：把 OCR 容易互相誤讀的字母／數字折合成同一個字元。
+  ///
+  /// 形近字對照表：key 的字元可能被 OCR 讀成 value 裡的任一字元。
+  ///
+  /// 這是「圖」而不是「分組」——7 像 T 也像 Z，但 T 和 Z 彼此不像。
+  /// 早期版本把形近字折合成同一個字元（O→0、Z→2、T→7），
+  /// 那種做法表達不出這種關係：`UXM70` 被讀成 `UXMZO` 時，
+  /// Z 折成 2、7 維持 7，兩邊永遠碰不到面。
+  ///
+  /// 實機案例：CM50→CMSO、MT75→MTT5、PG45→PGA5、UXM70→UXMZO。
+  /// 僅用於 scoreProduct 的容錯比對，不影響 tokens 本身。
+  static const _confusables = <String, String>{
+    '0': 'O', 'O': '0',
+    '1': 'IL', 'I': '1L', 'L': '1I',
+    '2': 'Z', 'Z': '27',
+    '5': 'S', 'S': '5',
+    '6': 'G', 'G': '6',
+    '7': 'TZ', 'T': '7',
+    '8': 'B', 'B': '8',
+    '4': 'A', 'A': '4',
+  };
+
+  static bool _charsAlike(String a, String b) =>
+      a == b || (_confusables[a]?.contains(b) ?? false);
+
+  /// [haystack] 裡是否存在與 [needle]「逐字形近相符」的片段（長度相同）。
+  static bool _confusableContains(String haystack, String needle) {
+    if (needle.isEmpty || needle.length > haystack.length) return false;
+    for (int start = 0; start + needle.length <= haystack.length; start++) {
+      var ok = true;
+      for (int i = 0; i < needle.length; i++) {
+        if (!_charsAlike(haystack[start + i], needle[i])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  /// 同 [_containsEnough]，但允許形近字。
+  static bool _containsEnoughAlike(String token, String other) {
+    if (other.isEmpty || other.length < _minCoverage * token.length) {
+      return false;
+    }
+    return _confusableContains(token, other);
+  }
+
+  /// 「token 包含了品牌／型號」方向要求的最低覆蓋率。
+  ///
+  /// 沒有這道護欄時，OCR 黏成一團的長 token（如 "DERNMTT5-50"）只要內含
+  /// 某個短型號（GREENWAY 的 "S50" 折合後為 "550"）就會被判定命中並拿滿分。
+  /// 要求被包含的字串至少佔 token 的七成，才算真的對上。
+  /// （0.6 時 "MTT5-50" 仍會吃到 KDX 的 "TS 50"；0.7 可濾掉而不影響命中率）
+  static const _minCoverage = 0.7;
+
+  static bool _containsEnough(String token, String other) {
+    if (other.isEmpty || !token.contains(other)) return false;
+    return other.length >= _minCoverage * token.length;
+  }
+
+  static final _pureNumToken = RegExp(r'^\d+\.?\d*$');
+  static final _cjkOnlyToken = RegExp(r'^[一-鿿㐀-䶿]+$');
+
   /// 依 token 位置（由右往前）計算比對權重。
   ///
   ///   1 個 token：[1.00]
@@ -225,14 +425,47 @@ class ParsedLabel {
   ///   3 個 token：[0.10, 0.30, 0.60]
   ///   4+ tokens ：最右=0.60、次右=0.30，
   ///               其餘 (count-2) 個 token 平均共享 0.10
-  static List<double> _buildWeights(int count) {
+  ///
+  /// 例外：以下兩種 token 一律排到最低權重欄位
+  ///   - 純數字（"70"、"40"）：幾乎都是可見光率而非型號，
+  ///     避免標貼上的 40 讓資料庫裡任何 XX40 拿到 0.60。
+  ///   - 純中文（"星新得"）：ML Kit 中文模型偶爾會從點陣網點幻覺出中文字，
+  ///     這種雜訊若落在最右邊會搶走型號應得的 0.60。
+  ///   - [lowPriority]：緊鄰可見光率的短字母 token（VLT 標籤誤讀成 VLL、VEL…）
+  static List<double> _buildWeights(
+      List<String> tokens, Set<String> lowPriority) {
+    final count = tokens.length;
     if (count == 0) return [];
-    if (count == 1) return [1.0];
-    if (count == 2) return [0.35, 0.65];
-    // count >= 3
-    final restCount = count - 2;
-    final eachRest = 0.10 / restCount;
-    return [...List.filled(restCount, eachRest), 0.30, 0.60];
+
+    final List<double> base;
+    if (count == 1) {
+      base = [1.0];
+    } else if (count == 2) {
+      base = [0.35, 0.65];
+    } else {
+      final restCount = count - 2;
+      final eachRest = 0.10 / restCount;
+      base = [...List.filled(restCount, eachRest), 0.30, 0.60];
+    }
+
+    // 排序：降權 token 先（領最低的權重欄位），其餘維持原本由左至右順序
+    bool demoted(String t) =>
+        _pureNumToken.hasMatch(t) ||
+        _cjkOnlyToken.hasMatch(t) ||
+        lowPriority.contains(t);
+
+    final order = List<int>.generate(count, (i) => i)
+      ..sort((a, b) {
+        final na = demoted(tokens[a]) ? 0 : 1;
+        final nb = demoted(tokens[b]) ? 0 : 1;
+        return na != nb ? na - nb : a - b;
+      });
+
+    final out = List<double>.filled(count, 0.0);
+    for (int slot = 0; slot < count; slot++) {
+      out[order[slot]] = base[slot];
+    }
+    return out;
   }
 
   /// 對每個資料庫產品計算 OCR 匹配分數（0.0 ~ 1.0）。
@@ -240,7 +473,9 @@ class ParsedLabel {
   /// 比對策略（依序嘗試）：
   ///   ① 正規化後 contains 比對
   ///   ② token 較長，包含了品牌或型號（應對 OCR 多餘字元）
-  ///   ③ O ↔ 0 容錯（如 "O" 被 OCR 讀成 "0"）
+  ///   ③ 形近字容錯（O↔0、S↔5、I↔1、Z↔2、B↔8、T↔7）
+  ///   ④ OCR 讀不出的字元當萬用字元（AR?5 → AR.?5）
+  ///   ⑤ 連字號 token 的最後一段，只對型號再比一次（JTN-CC80 → CC80）
   ///
   /// 比對權重（由右往左）：
   ///   rightmost = 60%（2 tokens 時為 65%）
@@ -253,7 +488,7 @@ class ParsedLabel {
 
     final normBrand = _normalize(brand);
     final normModel = _normalize(model);
-    final weights = _buildWeights(tokens.length);
+    final weights = _buildWeights(tokens, lowPriorityTokens);
 
     double totalScore = 0.0;
 
@@ -268,21 +503,42 @@ class ParsedLabel {
         hit = true;
       }
       // ② token 較長，包含了品牌或型號（應對 OCR 多餘字元）
-      // 必須排除 normBrand/normModel 為空字串，避免 anyString.contains("") 誤判
-      else if ((normBrand.isNotEmpty && normToken.contains(normBrand)) ||
-          (normModel.isNotEmpty && normToken.contains(normModel))) {
+      // 需通過覆蓋率護欄，避免黏成一團的長 token 內含短型號就算命中
+      else if (_containsEnough(normToken, normBrand) ||
+          _containsEnough(normToken, normModel)) {
         hit = true;
       }
-      // ③ 容錯：O ↔ 0 互換（如 "O" 被 OCR 讀成 "0"）
+      // ③ 容錯：逐字形近比對（0↔O、5↔S、1↔I/L、2↔Z、7↔T/Z、8↔B、4↔A、6↔G）
       else {
-        final fuzzyToken = normToken.replaceAll('0', 'O');
-        final fuzzyBrand = normBrand.replaceAll('0', 'O');
-        final fuzzyModel = normModel.replaceAll('0', 'O');
-        if (fuzzyBrand.contains(fuzzyToken) ||
-            fuzzyModel.contains(fuzzyToken) ||
-            (fuzzyBrand.isNotEmpty && fuzzyToken.contains(fuzzyBrand)) ||
-            (fuzzyModel.isNotEmpty && fuzzyToken.contains(fuzzyModel))) {
+        if (_confusableContains(normBrand, normToken) ||
+            _confusableContains(normModel, normToken) ||
+            _containsEnoughAlike(normToken, normBrand) ||
+            _containsEnoughAlike(normToken, normModel)) {
           hit = true;
+        }
+      }
+
+      // ④ OCR 讀不出的字元當萬用字元再比一次
+      //    （'AR?5' → 'AR.?5'，可對上「全能系列AR-7595」的 AR75）
+      final pattern = tokenPatterns[tokens[i]];
+      if (!hit && pattern != null) {
+        final re = RegExp(pattern.replaceAll('-', ''));
+        hit = re.hasMatch(normBrand) || re.hasMatch(normModel);
+      }
+
+      // ⑤ 連字號 token 的最後一段，另外只對「型號」比一次
+      //
+      // 標貼印 JTN-CC80（廠牌前綴黏在型號前），資料庫登記為「晶透系列CC-8090」。
+      // 刻意不比對廠牌：否則 JTN-CC80 的 'JTN' 會讓該廠牌每一款都命中。
+      // 尾段需含字母且至少 3 字，故 MT75-50 的 '50' 不會觸發。
+      if (!hit && tokens[i].contains('-')) {
+        final tail = _normalize(tokens[i].split('-').last);
+        if (tail.length >= 3 && RegExp(r'[A-Z]').hasMatch(tail)) {
+          hit = normModel.contains(tail) ||
+              _confusableContains(normModel, tail);
+          if (!hit && pattern != null && pattern.contains('-')) {
+            hit = RegExp(pattern.split('-').last).hasMatch(normModel);
+          }
         }
       }
 
