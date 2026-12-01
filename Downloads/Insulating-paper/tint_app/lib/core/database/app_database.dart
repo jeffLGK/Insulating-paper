@@ -21,6 +21,16 @@ class AppDatabase {
     return _db!;
   }
 
+  /// 本機 SQLite 是否具備 FTS4 模組。
+  ///
+  /// Android 內建的 SQLite 有 FTS4，正式環境一律為 true。但部分 SQLite
+  /// 組建（例如桌面測試用的 sqlite3）未編入 FTS4，此時 `CREATE VIRTUAL
+  /// TABLE ... USING fts4` 會失敗。過去這會讓整個資料庫開不起來，App 連
+  /// 一筆資料都查不到；現在改為降級：搜尋跳過 FTS 前綴比對，只走原本
+  /// 就存在的 LIKE 子字串比對。
+  bool _ftsAvailable = true;
+  bool get ftsAvailable => _ftsAvailable;
+
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final fullPath = p.join(dbPath, 'tint_app.db');
@@ -29,7 +39,15 @@ class AppDatabase {
       version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
-      onOpen: (db) async => await db.rawQuery('PRAGMA journal_mode=WAL;'),
+      onOpen: (db) async {
+        await db.rawQuery('PRAGMA journal_mode=WAL;');
+        // 以實際存在與否判定，才能涵蓋「既有資料庫直接開啟」的情形
+        final rows = await db.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+          [tableFts],
+        );
+        _ftsAvailable = rows.isNotEmpty;
+      },
     );
   }
 
@@ -60,11 +78,18 @@ class AppDatabase {
 
   Future<void> _createFtsAndTriggers(Database db) async {
     // 使用 FTS4（Android 內建 SQLite 不支援 FTS5）
-    await db.execute('''
-      CREATE VIRTUAL TABLE $tableFts USING fts4(
-        brand, model, cert_number, standard, raw_text
-      )
-    ''');
+    try {
+      await db.execute('''
+        CREATE VIRTUAL TABLE $tableFts USING fts4(
+          brand, model, cert_number, standard, raw_text
+        )
+      ''');
+    } catch (_) {
+      // 這個 SQLite 組建沒有 FTS4 模組。不建虛擬表與觸發器，讓資料庫仍能
+      // 正常開啟；搜尋會自動降級為 LIKE 比對。
+      _ftsAvailable = false;
+      return;
+    }
 
     await db.execute('''
       CREATE TRIGGER tint_ai AFTER INSERT ON $tableProducts BEGIN
@@ -283,25 +308,27 @@ class AppDatabase {
     }
     final ftsQuery = tokens.map((t) => '$t*').join(' ');
 
-    // ① FTS 前綴搜尋
-    String ftsSql = '''
-      SELECT p.* FROM $tableProducts p
-      WHERE p.id IN (
-        SELECT rowid FROM $tableFts WHERE $tableFts MATCH ?
-      )
-    ''';
-    final ftsArgs = <dynamic>[ftsQuery];
-    if (brandClause.isNotEmpty) {
-      // 此處 brand 欄位來自別名 p
-      ftsSql += brandClause.replaceAll('AND brand', 'AND p.brand');
-      ftsArgs.addAll(brandArgs);
-    }
-    final ftsRows = await db.rawQuery(ftsSql, ftsArgs);
+    // ① FTS 前綴搜尋（本機 SQLite 無 FTS4 時跳過，只靠下面的 LIKE 補全）
     final seen = <String>{};
     final products = <TintProduct>[];
-    for (final row in ftsRows) {
-      final p = TintProduct.fromMap(row);
-      if (seen.add(p.certNumber)) products.add(p);
+    if (_ftsAvailable) {
+      String ftsSql = '''
+        SELECT p.* FROM $tableProducts p
+        WHERE p.id IN (
+          SELECT rowid FROM $tableFts WHERE $tableFts MATCH ?
+        )
+      ''';
+      final ftsArgs = <dynamic>[ftsQuery];
+      if (brandClause.isNotEmpty) {
+        // 此處 brand 欄位來自別名 p
+        ftsSql += brandClause.replaceAll('AND brand', 'AND p.brand');
+        ftsArgs.addAll(brandArgs);
+      }
+      final ftsRows = await db.rawQuery(ftsSql, ftsArgs);
+      for (final row in ftsRows) {
+        final p = TintProduct.fromMap(row);
+        if (seen.add(p.certNumber)) products.add(p);
+      }
     }
 
     // ② LIKE 子字串補全（補捉 FTS 前綴未命中的如 LB7080、TB70）
