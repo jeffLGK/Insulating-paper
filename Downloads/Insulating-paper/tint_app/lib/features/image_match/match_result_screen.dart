@@ -10,6 +10,7 @@ import '../../data/models/tint_product.dart';
 import '../search/search_screen.dart' show ProductDetailScreen;
 import 'image_match_providers.dart';
 import 'widgets/similarity_badge.dart';
+import '../../core/a11y/contrast.dart';
 
 /// 比對結果瀏覽畫面（OCR 或圖像相似度）
 class MatchResultScreen extends ConsumerStatefulWidget {
@@ -65,7 +66,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
               const SizedBox(height: 8),
               const Text(
                 '首次執行 OCR 模型載入約需數秒',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: kTextSecondary),
               ),
             ],
           ),
@@ -119,7 +120,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
                         Text(
                           '請注意',
                           style: TextStyle(
-                              color: Colors.orange,
+                              color: kTextWarning,
                               fontWeight: FontWeight.bold,
                               fontSize: 14),
                         ),
@@ -219,7 +220,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
               Text(
                 state.errorMessage ?? '無符合資料',
                 style:
-                    const TextStyle(fontSize: 15, color: Colors.grey),
+                    const TextStyle(fontSize: 15, color: kTextSecondary),
                 textAlign: TextAlign.center,
               ),
               if (state.ocrRawText != null) ...[
@@ -232,7 +233,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
                   ),
                   child: Text(
                     'OCR 擷取：\n${state.ocrRawText}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: const TextStyle(fontSize: 12, color: kTextSecondary),
                   ),
                 ),
               ],
@@ -282,7 +283,7 @@ class _OcrTextBarState extends State<_OcrTextBar> {
               child: Text(
                 _expanded ? widget.ocrText : preview,
                 style:
-                    const TextStyle(fontSize: 12, color: Colors.green),
+                    const TextStyle(fontSize: 12, color: kTextSuccess),
                 maxLines: _expanded ? null : 1,
                 overflow:
                     _expanded ? null : TextOverflow.ellipsis,
@@ -367,7 +368,7 @@ class _ResultCard extends StatelessWidget {
                       Text(
                         '請注意',
                         style: TextStyle(
-                            color: Colors.orange,
+                            color: kTextWarning,
                             fontWeight: FontWeight.bold,
                             fontSize: 14),
                       ),
@@ -393,7 +394,7 @@ class _ResultCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text('拍攝圖片',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: kTextSecondary)),
                 const SizedBox(height: 4),
                 _imageBox(
                   height: imgH,
@@ -406,7 +407,7 @@ class _ResultCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 const Text('資料庫圖片（申請者自行烙印）',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: kTextSecondary)),
                 const SizedBox(height: 4),
                 _imageBox(
                   height: imgH,
@@ -474,7 +475,7 @@ class _ResultCard extends StatelessWidget {
             SizedBox(
               width: 100,
               child: Text(label,
-                  style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                  style: const TextStyle(fontSize: 13, color: kTextSecondary)),
             ),
             Expanded(
               child: Text(value,
@@ -613,13 +614,13 @@ class _ProductImage extends StatelessWidget {
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: Colors.orange),
+                  color: kTextWarning),
               textAlign: TextAlign.center,
             ),
             SizedBox(height: 4),
             Text(
               '請改用「序號查詢」功能',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
+              style: TextStyle(fontSize: 11, color: kTextSecondary),
             ),
           ],
         ),
@@ -723,7 +724,8 @@ class _ActionBar extends StatelessWidget {
                       fontSize: 16, fontWeight: FontWeight.bold)),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(120, 48),
-                backgroundColor: Colors.green,
+                // Colors.green 配白字只有 2.8:1，改用達 AA 的深綠（5.1:1）
+                backgroundColor: kTextSuccess,
                 foregroundColor: Colors.white,
               ),
             ),

@@ -22,6 +22,7 @@ import '../../core/font_scale.dart';
 import '../../core/database/app_database.dart';
 import '../../data/models/tint_product.dart';
 import '../../data/datasources/car_safety_scraper.dart';
+import '../../core/a11y/contrast.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -638,9 +639,7 @@ class _StatChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 深色背景用白字，淺色背景用黑字
-    final textColor = color.computeLuminance() > 0.4
-        ? Colors.black87
-        : Colors.white;
+    final textColor = bestTextColorOn(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1060,7 +1059,7 @@ class _DetailBody extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(img.label,
                       style: const TextStyle(
-                          fontSize: 11, color: Colors.grey)),
+                          fontSize: 11, color: kTextSecondary)),
                 ],
               ],
             )).toList(),
@@ -1084,13 +1083,13 @@ class _DetailBody extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Colors.orange),
+                      color: kTextWarning),
                   textAlign: TextAlign.center,
                 ),
                 SizedBox(height: 4),
                 Text(
                   '本產品僅有專業機構印製的範例圖\n建議改用「序號查詢」功能查看詳細資訊',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: TextStyle(fontSize: 12, color: kTextSecondary),
                   textAlign: TextAlign.center,
                 ),
               ],

@@ -8,6 +8,7 @@ import 'favorites_providers.dart';
 import '../search/search_providers.dart';
 import '../search/search_screen.dart' show ProductDetailScreen;
 import '../../data/models/tint_product.dart';
+import '../../core/a11y/contrast.dart';
 
 class FavoritesScreen extends ConsumerWidget {
   const FavoritesScreen({super.key});
@@ -278,7 +279,7 @@ class _StatChip extends StatelessWidget {
   Widget build(BuildContext context) {
     // 深底用白字、淺底用黑字（與 search_screen._StatChip 一致）
     final textColor =
-        color.computeLuminance() > 0.4 ? Colors.black87 : Colors.white;
+        bestTextColorOn(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(

@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/datasources/car_safety_scraper.dart';
 import '../../data/models/tint_product.dart';
+import '../../core/a11y/contrast.dart';
 
 class CertSearchScreen extends StatefulWidget {
   const CertSearchScreen({super.key});
@@ -537,7 +538,7 @@ class _CertChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textColor =
-        color.computeLuminance() > 0.4 ? Colors.black87 : Colors.white;
+        bestTextColorOn(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(

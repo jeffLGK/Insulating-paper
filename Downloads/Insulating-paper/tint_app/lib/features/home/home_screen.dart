@@ -14,6 +14,7 @@ import '../../core/app_info.dart';
 import '../../core/database/app_database.dart';
 import '../../data/datasources/car_safety_scraper.dart';
 import '../sync/sync_service.dart';
+import '../../core/a11y/contrast.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -101,39 +102,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const Divider(height: 20),
               _StatRow(
                   icon: Icons.filter_2,
-                  color: Colors.green,
+                  color: kTextSuccess,
                   label: '2張圖（範例＋烙印）',
                   count: count2),
               const SizedBox(height: 6),
               _StatRow(
                   icon: Icons.filter_1,
-                  color: Colors.blue,
+                  color: kTextInfo,
                   label: '1張圖（僅烙印）',
                   count: count1),
               const SizedBox(height: 6),
               _StatRow(
                   icon: Icons.image_outlined,
-                  color: Colors.orange,
+                  color: kTextWarning,
                   label: '1張圖（僅範例）',
                   count: countExampleOnly),
               const SizedBox(height: 6),
               _StatRow(
                   icon: Icons.image_not_supported_outlined,
-                  color: Colors.grey,
+                  color: kTextSecondary,
                   label: '無圖片',
                   count: count0),
               if (countOther > 0) ...[
                 const SizedBox(height: 6),
                 _StatRow(
                     icon: Icons.more_horiz,
-                    color: Colors.purple,
+                    color: kTextPurple,
                     label: '其他（3張以上等）',
                     count: countOther),
               ],
               const Divider(height: 20),
               Text(
                 '有效圖片率：${((count1 + count2 + countExampleOnly) / result.count * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(fontSize: 13, color: Colors.blueGrey),
+                style: const TextStyle(fontSize: 13, color: kTextBlueGrey),
               ),
             ],
           ),
@@ -319,6 +320,9 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 注意：color 同時用在圖示和右側的筆數文字上，所以它必須是達 WCAG AA
+    // 的文字色（白底 4.5:1）。請從 core/a11y/contrast.dart 的常數挑，
+    // 不要直接傳 Colors.green / Colors.orange 這類預設色階。
     return Row(
       children: [
         Icon(icon, color: color, size: 20),

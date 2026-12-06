@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/font_scale.dart';
+import '../../core/a11y/contrast.dart';
 
 Future<void> showFontScaleSheet(BuildContext context) {
   return showModalBottomSheet(
@@ -48,7 +49,7 @@ class _FontScaleSheet extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 '會同步影響整個 APP 的所有文字。',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: kTextSecondary),
               ),
             ),
             const SizedBox(height: 12),
@@ -122,7 +123,7 @@ class _ScaleOption extends StatelessWidget {
                           const Text(
                             '（預設）',
                             style:
-                                TextStyle(fontSize: 12, color: Colors.grey),
+                                TextStyle(fontSize: 12, color: kTextSecondary),
                           ),
                         ],
                       ],
@@ -130,7 +131,7 @@ class _ScaleOption extends StatelessWidget {
                     Text(
                       '× ${scale.factor.toStringAsFixed(2)}',
                       style:
-                          const TextStyle(fontSize: 12, color: Colors.grey),
+                          const TextStyle(fontSize: 12, color: kTextSecondary),
                     ),
                   ],
                 ),
