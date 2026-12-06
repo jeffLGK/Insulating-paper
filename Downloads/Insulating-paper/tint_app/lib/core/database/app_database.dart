@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import '../../data/models/tint_product.dart';
@@ -7,6 +7,17 @@ class AppDatabase {
   AppDatabase._();
   static final AppDatabase instance = AppDatabase._();
   static Database? _db;
+
+  /// 測試用：覆寫資料庫檔案路徑。
+  ///
+  /// 預設 null＝正式行為，使用 `getDatabasesPath()/tint_app.db`。
+  ///
+  /// 測試可設為 `inMemoryDatabasePath`（`:memory:`），讓每個測試檔各自開一個
+  /// 完全獨立的記憶體資料庫。原本所有測試檔共用磁碟上同一個 tint_app.db，
+  /// 而 `flutter test` 預設並行跑多個測試檔，於是會互搶同一個檔案而拋
+  /// `SqfliteFfiException(sqlite_error: 5): database is locked`。
+  @visibleForTesting
+  static String? debugDatabasePath;
 
   // Web 平台：記憶體存儲
   static List<TintProduct> _webStore = [];
@@ -32,8 +43,9 @@ class AppDatabase {
   bool get ftsAvailable => _ftsAvailable;
 
   Future<Database> _initDatabase() async {
-    final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, 'tint_app.db');
+    final override = debugDatabasePath;
+    final fullPath =
+        override ?? p.join(await getDatabasesPath(), 'tint_app.db');
     return openDatabase(
       fullPath,
       version: 5,
@@ -348,6 +360,35 @@ class AppDatabase {
       if (seen.add(p.certNumber)) products.add(p);
     }
 
+    // ③ 無 FTS4 時的補償比對。
+    //
+    // FTS 不在時 ① 整段沒跑，而 ② 只看 brand/model、又把整串查詢當成單一
+    // pattern，於是以下兩類命中會全部漏掉：
+    //   - 跨欄位的多詞查詢，例如「3M Crystalline」(brand + model)
+    //   - standard / cert_number / raw_text 的命中，例如查「CNS」
+    // 這裡逐 token 比對 FTS 虛擬表涵蓋的同一組欄位，用「每個 token 都要
+    // 命中任一欄位」近似 FTS 的 AND 語意，讓降級後的結果貼近有 FTS4 時。
+    if (!_ftsAvailable) {
+      const cols = ['brand', 'model', 'cert_number', 'standard', 'raw_text'];
+      final perToken = '(${cols.map((c) => '$c LIKE ?').join(' OR ')})';
+      String fallbackSql = '''
+        SELECT * FROM $tableProducts
+        WHERE ${tokens.map((_) => perToken).join(' AND ')}
+      ''';
+      final fallbackArgs = <dynamic>[
+        for (final t in tokens) ...List.filled(cols.length, '%$t%'),
+      ];
+      if (brandClause.isNotEmpty) {
+        fallbackSql += brandClause;
+        fallbackArgs.addAll(brandArgs);
+      }
+      final fallbackRows = await db.rawQuery(fallbackSql, fallbackArgs);
+      for (final row in fallbackRows) {
+        final p = TintProduct.fromMap(row);
+        if (seen.add(p.certNumber)) products.add(p);
+      }
+    }
+
     // 合併結果排序後套用 limit/offset
     products.sort((a, b) {
       final c = a.brand.compareTo(b.brand);
@@ -511,5 +552,15 @@ class AppDatabase {
     await db.delete(tableProducts);
   }
 
-  Future<void> close() async => _db?.close();
+  /// 關閉資料庫連線，並清掉 static 快取。
+  ///
+  /// `_db` 是 singleton 快取，關閉後若不設回 null，之後的 `database`
+  /// getter 仍會回傳這個已關閉的連線，所有操作都會丟
+  /// `DatabaseException(error database_closed)`。先清快取再關閉，
+  /// 即使 close() 自己拋錯也不會留下壞掉的連線。
+  Future<void> close() async {
+    final db = _db;
+    _db = null;
+    await db?.close();
+  }
 }

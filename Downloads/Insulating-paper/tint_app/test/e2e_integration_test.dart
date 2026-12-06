@@ -18,6 +18,8 @@ void main() {
 
     setUp(() async {
       databaseFactory = databaseFactoryFfi;
+      // 各測試檔用獨立的記憶體資料庫，避免並行時搶同一個實體檔案
+      AppDatabase.debugDatabasePath = inMemoryDatabasePath;
       scraper = CarSafetyScraper();
       db = AppDatabase.instance;
       repo = TintRepository(db: db);
@@ -155,7 +157,7 @@ void main() {
       print('✓ Found 3 brands: ${brands.join(", ")}');
 
       // Verify update worked
-      final product = await repo.getById(1);
+      final product = await repo.getById(await _idOfCert(db, 'CERT-001'));
       expect(product?.model, contains('Advanced'));
       print('✓ Verified product update');
     });
@@ -319,7 +321,7 @@ void main() {
       await db.upsertProducts([product1]);
 
       // Retrieve and verify
-      var retrieved = await repo.getById(1);
+      var retrieved = await repo.getById(await _idOfCert(db, 'UNIQUE'));
       expect(retrieved?.brand, '3M');
       expect(retrieved?.model, 'Original');
       expect(retrieved?.visibleLight, '45%');
@@ -336,7 +338,7 @@ void main() {
       await db.upsertProducts([product2]);
 
       // Retrieve and verify update
-      retrieved = await repo.getById(1);
+      retrieved = await repo.getById(await _idOfCert(db, 'UNIQUE'));
       expect(retrieved?.brand, 'Llumar');
       expect(retrieved?.model, 'Updated');
       expect(retrieved?.visibleLight, '50%');
@@ -344,4 +346,18 @@ void main() {
       print('✓ Data integrity maintained across operations');
     });
   });
+}
+
+/// 以 cert_number 反查該筆資料實際的 row id。
+///
+/// `tint_products.id` 是 AUTOINCREMENT，而 `clearAll()` 只刪資料列、不會重置
+/// `sqlite_sequence`，所以 id 不保證從 1 開始；測試寫死 `getById(1)` 會在第二
+/// 個測試之後就拿到 null。一律改用 cert_number（UNIQUE）反查。
+Future<int> _idOfCert(AppDatabase db, String certNumber) async {
+  final all = await db.getAllProducts(limit: 1000);
+  final match = all.firstWhere(
+    (p) => p.certNumber == certNumber,
+    orElse: () => throw StateError('找不到 cert_number=$certNumber 的資料'),
+  );
+  return match.id!;
 }

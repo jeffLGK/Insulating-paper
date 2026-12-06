@@ -15,6 +15,8 @@ void main() {
 
     setUp(() async {
       databaseFactory = databaseFactoryFfi;
+      // 各測試檔用獨立的記憶體資料庫，避免並行時搶同一個實體檔案
+      AppDatabase.debugDatabasePath = inMemoryDatabasePath;
       db = AppDatabase.instance;
       // Clear database before each test
       await db.clearAll();
@@ -72,7 +74,7 @@ void main() {
       final count = await db.getProductCount();
       expect(count, equals(1)); // Should still be 1 (updated, not inserted)
 
-      final product = await db.getProductById(1);
+      final product = await db.getProductById(await _idOfCert(db, 'CERT-SAME'));
       expect(product?.brand, 'Llumar'); // Should be updated
       expect(product?.model, 'Updated');
     });
@@ -219,7 +221,7 @@ void main() {
       ];
 
       await db.upsertProducts(products);
-      final product = await db.getProductById(1);
+      final product = await db.getProductById(await _idOfCert(db, 'C1'));
 
       expect(product, isNotNull);
       expect(product?.brand, '3M');
@@ -284,4 +286,18 @@ void main() {
       );
     });
   });
+}
+
+/// 以 cert_number 反查該筆資料實際的 row id。
+///
+/// `tint_products.id` 是 AUTOINCREMENT，而 `clearAll()` 只刪資料列、不會重置
+/// `sqlite_sequence`，所以 id 不保證從 1 開始；測試寫死 `getById(1)` 會在第二
+/// 個測試之後就拿到 null。一律改用 cert_number（UNIQUE）反查。
+Future<int> _idOfCert(AppDatabase db, String certNumber) async {
+  final all = await db.getAllProducts(limit: 1000);
+  final match = all.firstWhere(
+    (p) => p.certNumber == certNumber,
+    orElse: () => throw StateError('找不到 cert_number=$certNumber 的資料'),
+  );
+  return match.id!;
 }
