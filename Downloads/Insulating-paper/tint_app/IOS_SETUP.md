@@ -4,6 +4,9 @@
 > Info.plist 權限文字、AppDelegate 背景任務註冊、iOS App 圖示。
 > Mac 端只需安裝工具鏈 → `pod install` → 簽章 → 跑實機。
 
+> 人在 Windows 筆電、要把 App 跑到 iPad 上，請看
+> [`docs/IPAD_TESTING_FROM_WINDOWS.md`](docs/IPAD_TESTING_FROM_WINDOWS.md)。
+
 ---
 
 ## 0. 買 Mac mini 時的規格建議
