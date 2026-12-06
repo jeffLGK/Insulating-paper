@@ -71,7 +71,7 @@ iPad 實體接在 Mac mini 上，Windows 只當遠端終端。
 | 項目 | 狀態 |
 |---|---|
 | 螢幕共享（VNC，port 5900） | **已開啟** |
-| 遠端登入（SSH，port 22） | 未開啟，見 2-2 |
+| 遠端登入（SSH，port 22） | **不開**，刻意如此，見 2-2 |
 | 電腦名稱 | `liangshiweideMac-mini.local` |
 | 登入帳號 | `jeff` |
 | 網路 | Wi-Fi（en1），IP `192.168.213.148`（DHCP，會變） |
@@ -96,24 +96,23 @@ liangshiweideMac-mini.local:5900
 > 勾「VNC 檢視器可使用密碼控制螢幕」並設一組密碼。
 > 這台目前沒開這個舊式選項。
 
-### 2-2. SSH：還沒開，要用的話這樣開
+### 2-2. SSH：決定不開，全部走螢幕共享
 
-純跑指令（`flutter run`、`git pull`、看建置輸出）用 SSH 比圖形介面順很多。
-在 Mac 上開啟：系統設定 → 一般 → 共享 → 開啟 **遠端登入**（需要管理者密碼）。
+評估後不開遠端登入。螢幕共享已經能做完整套流程——在 Mac 桌面上開終端機跑
+`flutter run`、開 Xcode 設簽章、看建置輸出，一樣都不缺。SSH 只是讓「純跑指令」
+再順一點，不值得為它多開一個對外服務。
 
-或在 Mac 的終端機跑：
+日後真要開，**別用終端機**。這行會被擋：
 
 ```bash
 sudo systemsetup -setremotelogin on
 ```
 
-開好之後，Windows 的 PowerShell 內建 OpenSSH，直接連：
-
-```bash
-ssh jeff@liangshiweideMac-mini.local
-```
-
-設簽章那一步仍得用螢幕共享看 Xcode 畫面，SSH 只負責跑指令。
+回 `setremotelogin: Turning Remote Login on or off requires Full Disk Access
+privileges.`（2026-12-07 實測）。近幾版 macOS 不讓終端機改這個開關，除非先給
+終端機完整磁碟取用權。改走 系統設定 → 一般 → 共享 → 開啟 **遠端登入**。
+開好之後 Windows 的 PowerShell 內建 OpenSSH，`ssh jeff@liangshiweideMac-mini.local`
+即可連入。
 
 ### 2-3. 兩個會絆到人的地方
 
@@ -229,10 +228,12 @@ iPhone 的必測項目見 `IOS_SETUP.md` 第 4 節，以下是 iPad 才需要特
 | 症狀 | 處理 |
 |---|---|
 | Windows 跑 `flutter run -d <iPad>` 說找不到裝置 | 正常，Windows 看不到 iOS 裝置。改走第 2 節遠端到 Mac |
-| SSH 進 Mac 後 `flutter: command not found` | 非互動 shell 沒載入 `~/.zshrc`，先 `source ~/.zshrc` 或用完整路徑 `~/development/flutter/bin/flutter` |
-| SSH 進 Mac 跑 `flutter run` 卡在簽章 | 簽章需要鑰匙圈解鎖。先用螢幕共享登入桌面一次，之後 SSH 就能用 |
+| VNC 連上後畫面全黑 | Mac 顯示器睡眠（`displaysleep` 10 分鐘），在 VNC 視窗裡動一下滑鼠或按任意鍵就會亮；主機本身不會睡 |
+| VNC 客戶端說驗證方式不支援 | 見 2-1，到螢幕共享的「電腦設定」開啟舊式 VNC 密碼，或改用 RealVNC Viewer |
+| `liangshiweideMac-mini.local` 連不到 | 改用 IP。在 Mac 上跑 `ipconfig getifaddr en1` 查目前位址 |
 | `git pull` 在 Mac 上要帳密 | Mac mini 的 `origin` 已改成 SSH 並掛好金鑰（GitHub 上名為 `mac-mini`），不該再問。會問表示路徑跑到別的 clone 了 |
 | Windows `git push` 要帳密 | Windows 那邊仍是 HTTPS，用 personal access token。不必也改 SSH |
+| 遠端連線中途斷掉 | 確認 Mac 沒被改成會睡眠：`pmset -g` 的 `sleep` 應為 `0` |
 | iPad 上 App 圖示是灰的／點了閃退 | 憑證過期（免費帳戶 7 天），重跑 `flutter run` |
 | Xcode 報 `Sandbox: rsync deny file-write` | Build Settings → `ENABLE_USER_SCRIPT_SANDBOXING` 設 `NO` |
 
