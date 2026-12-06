@@ -62,35 +62,67 @@ flutter pub get && flutter test
 
 ---
 
-## 2. 做法 A：從 Windows 遠端操作 Mac mini（建議）
+## 2. 做法 A：從 Windows 遠端操作 Mac mini（採用這條）
 
-iPad 實體接在 Mac mini 上，Windows 只當遠端終端。這是目前最省事的路。
+iPad 實體接在 Mac mini 上，Windows 只當遠端終端。
 
-### 2-1. 在 Mac mini 上開啟遠端登入（做一次）
+### 2-0. 這台 Mac mini 的現況（2026-12-07 實測）
 
-系統設定 → 一般 → 共享 → 開啟 **遠端登入**（SSH）。
-要圖形介面就同時開 **螢幕共享**（VNC）。查 Mac 的位址：
+| 項目 | 狀態 |
+|---|---|
+| 螢幕共享（VNC，port 5900） | **已開啟** |
+| 遠端登入（SSH，port 22） | 未開啟，見 2-2 |
+| 電腦名稱 | `liangshiweideMac-mini.local` |
+| 登入帳號 | `jeff` |
+| 網路 | Wi-Fi（en1），IP `192.168.213.148`（DHCP，會變） |
+| 睡眠 | 已是永不睡眠（`pmset` 的 `sleep 0`），遠端不會連到一半斷掉 |
 
-```bash
-ipconfig getifaddr en0
+### 2-1. 螢幕共享：Windows 端要裝 VNC 客戶端
+
+**Windows 內建的「遠端桌面連線」(mstsc) 連不上。** 它講 RDP，macOS 螢幕共享
+講 VNC，兩種協定不相通。裝
+[RealVNC Viewer](https://www.realvnc.com/en/connect/download/viewer/)（免費版夠用，
+且支援 Apple 的 ARD 驗證方式）。連線位址：
+
+```
+liangshiweideMac-mini.local:5900
 ```
 
-主機名稱是 `liangshiweideMac-mini.local`（同一區網內可直接用，不必記 IP）。
+`.local` 連不到就改用 IP `192.168.213.148:5900`。帳密填 Mac 的登入帳號 `jeff`
+與開機密碼。
 
-### 2-2. 從 Windows 連進來
+> 若客戶端跳「不支援的驗證方式」（TightVNC、UltraVNC 這類只認舊式 VNC 密碼的
+> 會這樣），到 Mac 的 系統設定 → 一般 → 共享 → 螢幕共享 ⓘ → 電腦設定 →
+> 勾「VNC 檢視器可使用密碼控制螢幕」並設一組密碼。
+> 這台目前沒開這個舊式選項。
 
-Windows 內建 OpenSSH，PowerShell 直接連：
+### 2-2. SSH：還沒開，要用的話這樣開
+
+純跑指令（`flutter run`、`git pull`、看建置輸出）用 SSH 比圖形介面順很多。
+在 Mac 上開啟：系統設定 → 一般 → 共享 → 開啟 **遠端登入**（需要管理者密碼）。
+
+或在 Mac 的終端機跑：
+
+```bash
+sudo systemsetup -setremotelogin on
+```
+
+開好之後，Windows 的 PowerShell 內建 OpenSSH，直接連：
 
 ```bash
 ssh jeff@liangshiweideMac-mini.local
 ```
 
-> 不同網段或要從外面連，就用 Tailscale／ZeroTier 之類的組網工具，
-> 不要直接把 SSH 對外開 port。
+設簽章那一步仍得用螢幕共享看 Xcode 畫面，SSH 只負責跑指令。
 
-連進來之後就是在 Mac 上操作，走第 4 節的指令。
-要看 Xcode 畫面（設簽章那一步）就用 Windows 的「遠端桌面連線」接 VNC，
-或裝 RealVNC Viewer 連 `liangshiweideMac-mini.local:5900`。
+### 2-3. 兩個會絆到人的地方
+
+- **IP 會變。** Wi-Fi 走 DHCP，重開機或換網段後 `192.168.213.148` 可能失效。
+  優先用 `liangshiweideMac-mini.local`（Windows 10/11 內建 mDNS 解析），
+  或在路由器上給這台 Mac 設一個 DHCP 保留位址。
+- **預設只能在同一個區網內連。** 要從外面連（例如在外面用手機熱點），
+  兩端裝 [Tailscale](https://tailscale.com/) 之類的組網工具登入同一帳號即可。
+  不要把 5900／22 直接對外開 port，那兩個是掃描機器人的常客。
 
 ---
 
