@@ -4,8 +4,9 @@
 > 以及 Windows 筆電與 Mac mini 各自負責什麼。
 > 環境安裝、簽章原理、上架流程請看那一份，這裡不重複。
 >
-> 最後更新：2026-12-07。當時狀態：Mac mini 已完成 `pod install`，
-> `origin/main` = `9041030`，版號 `1.1.0+11`。
+> 最後更新：2026-12-12。當時狀態：Mac mini 已完成 `pod install`，
+> 並已實際建置、安裝、啟動於 iPad（A16，iPadOS 27.2.1）驗證通過，
+> `origin/main` = `06219a0`，版號 `1.1.0+11`。
 
 ---
 
@@ -71,10 +72,41 @@ Xcode 左側點 `Runner` → `Signing & Capabilities` → `Debug` 分頁：
 - Bundle ID 會顯示 `com.jefflgk.tintapp.dev`，**不要改**
   （Debug 用 `.dev`、Release 用 `com.jefflgk.tintapp`，分開的原因見 `IOS_SETUP.md` 第 3 節）
 
-Team ID 不會寫進 `project.pbxproj`，所以這個設定不進版控，也不會污染 repo；
-但換機器或重灌後要重設一次。
+換機器或重灌後要重設一次。
+
+> ⚠️ **這個設定會寫進版控檔案。** 選好 Team 之後，Xcode 會把
+> `DEVELOPMENT_TEAM = <你的 Team ID>` 寫進 `ios/Runner.xcodeproj/project.pbxproj`，
+> 而 `flutter build ios` / `flutter run` 每次建置也會自己再寫一次
+> （Flutter 從鑰匙圈的憑證推算 Team ID），並順手正規化檔案格式
+> （例如移除 `name = Pods;` 這類冗餘欄位）。
+>
+> 也就是說**每次 iOS 建置後 `git status` 都會是 dirty**。Team ID 是這台機器的
+> 帳號資訊，不該進版控，建置完請還原：
+>
+> ```bash
+> git restore ios/Runner.xcodeproj/project.pbxproj
+> ```
+>
+> 還原後 Xcode 介面上的 `Team` 會變回空白。這不影響
+> `flutter run` / `flutter build`（Flutter 自己處理簽章）；
+> 只有要直接按 Xcode 的 ▶️ 按鈕時，才需要再選一次 Team。
 
 ### 1-4. 跑起來
+
+> ⚠️ **Debug 版沒辦法從 iPad 桌面點開。** iOS 14 起，Debug 模式的 Flutter App
+> 走 JIT 引擎，必須有偵錯器連著才能執行。直接點桌面圖示只會看到一段英文說明：
+> *"In iOS 14+, debug mode Flutter apps can only be launched from Flutter tooling,
+> IDEs with Flutter plugins or from Xcode."*
+> 用 `xcrun devicectl` 啟動也一樣——行程會起來，但停在這個畫面。
+>
+> | 要做的事 | 用哪個模式 |
+> |---|---|
+> | 邊改邊測、要 hot reload | **Debug**，但必須全程保持 `flutter run` 連著 Mac |
+> | 拿著 iPad 離開 Mac 自己操作、給別人試用 | **Release**（或 Profile） |
+>
+> Release 版的 Bundle ID 是 `com.jefflgk.tintapp`，與 Debug 的
+> `com.jefflgk.tintapp.dev` **不同**，iOS 視為兩個 App，桌面會並存兩個圖示。
+> 只留一個的話，用 `xcrun devicectl device uninstall app --device <UDID> <bundle id>` 移除另一個。
 
 ```bash
 flutter devices
@@ -89,6 +121,18 @@ flutter run -d <iPad 的裝置名稱>
 
 免費 Apple 帳戶簽出來的憑證 7 天後失效，App 會開不起來，重跑一次 `flutter run` 即可。
 TestFlight 與上架需要付費開發者帳號（US$99/年），流程見 `IOS_SETUP.md` 第 5 節。
+
+跑完記得還原被 Flutter 改掉的專案檔（原因見 1-3 節的提醒）：
+
+```bash
+git restore ios/Runner.xcodeproj/project.pbxproj
+```
+
+想分成建置與安裝兩步、而不要常駐在 `flutter run` 的互動模式，可以改用：
+
+```bash
+flutter build ios --debug && flutter install -d <iPad 的 UDID>
+```
 
 ---
 
@@ -152,8 +196,11 @@ flutter pub get && flutter test
 | `git pull` 在 Mac 上要帳密 | Mac mini 的 `origin` 是 SSH 且金鑰已掛好，不該再問。會問表示跑到別的 clone 了 |
 | Windows `git push` 要帳密 | Windows 那邊是 HTTPS，用 personal access token。不必改 SSH |
 | iPad 上 App 圖示是灰的／點了閃退 | 憑證過期（免費帳戶 7 天），重跑 `flutter run` |
+| 點桌面圖示跳出 `debug mode Flutter apps can only be launched from Flutter tooling...` | 裝的是 Debug 版，正常現象。要獨立執行請改 `flutter build ios --release`（見 1-4 節） |
 | Xcode 報 `Sandbox: rsync deny file-write` | Build Settings → `ENABLE_USER_SCRIPT_SANDBOXING` 設 `NO` |
 | 中文完全辨識不到、英數字正常 | Chinese pod 沒裝成功，檢查 `ios/Podfile` 並重跑 `pod install` |
+| iOS 建置後 `git status` 多出 `project.pbxproj` 改動 | 正常，Flutter 每次建置都會寫入 `DEVELOPMENT_TEAM`。`git restore ios/Runner.xcodeproj/project.pbxproj` 還原 |
+| `codesign` 跳出「想存取鑰匙圈中的密碼」 | 輸入 **Mac 登入密碼**（非 Apple ID 密碼），按**永遠允許**，否則每簽一個 framework 就問一次 |
 
 ---
 
