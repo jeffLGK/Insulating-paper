@@ -127,7 +127,7 @@ open ios/Runner.xcworkspace
 在 Xcode 左側點 `Runner` → `Signing & Capabilities`，上方分頁切到 `Debug`：
 
 1. 勾選 **Automatically manage signing**
-2. `Team` 選你的 Apple 帳戶／機關團隊
+2. `Team` 選你的 Apple 帳戶（個人 Team；本專案以個人名義發布，見第 5 節）
 3. `Bundle Identifier` 此處會顯示 `com.jefflgk.tintapp.dev`（Debug 專用，原因見下）
 4. 確認 `Background Modes` 中的 **Background fetch** 已勾選（Info.plist 已設定，Xcode 會自動帶出）
 
@@ -141,8 +141,16 @@ open ios/Runner.xcworkspace
 | Release | `com.jefflgk.tintapp` | 正式上架，與 Android 版一致 |
 
 免費簽章時 Xcode 會把 Bundle ID 註冊到個人 Team 名下，而 App ID 在 Apple 是全球唯一。
-若測試階段就用掉 `com.jefflgk.tintapp`，日後機關付費帳號要註冊同一個識別碼可能會被擋，
+若測試階段就用掉 `com.jefflgk.tintapp`，日後付費帳號要註冊同一個識別碼時可能會被擋，
 而免費帳戶沒有開發者後台可以自行釋放。分成兩組即可完全避開這個風險。
+
+> **改以個人名義發布後，這個分組仍然必要。** 就算付費方案加入的是同一個 Apple 帳戶，
+> 開發者論壇上仍有人回報：識別碼先被免費的 Personal Team 註冊後，付費 Team 就註冊不了。
+> Apple 官方文件沒有說明這種情況如何處理，所以不要把兩組併回同一個 ID。
+>
+> 同理，**付費帳號開通前，盡量不要用免費帳戶簽 Release 版裝到實機**，那會用到正式的
+> `com.jefflgk.tintapp`。要拔線獨立使用請改跑 Profile 版（`flutter run --profile`），
+> 它用的是 `.dev`，而且可以直接從桌面點開。
 
 設定位置：`ios/Runner.xcodeproj/project.pbxproj` 的 `PRODUCT_BUNDLE_IDENTIFIER`，
 或在 Xcode → `Runner` → `Build Settings` → 搜尋 `Product Bundle Identifier`
@@ -189,7 +197,7 @@ flutter run -d <你的 iPhone 名稱>
 
 ---
 
-## 5. 上架 App Store
+## 5. 上架 App Store（以個人名義發布）
 
 ```bash
 flutter build ipa
@@ -197,24 +205,60 @@ flutter build ipa
 
 產出的 `build/ios/ipa/*.ipa` 用 Xcode 的 **Organizer** 或 **Transporter** App 上傳。
 
+### 發布身分：個人，不掛機關
+
+**本專案決定以個人名義發布，不掛公路局或任何機關。**
+Android 版本來就是這樣上的（Play Console 帳戶類型「個人」、公開開發者名稱
+`Jeff LGK`，見 `play_store_assets/play_console_checklist.md`），iOS 沿用同一個身分，
+兩個商店的發布者才一致。
+
+個人帳號省掉的事：**不需要 D-U-N-S 號碼、不需要機關授權文件，也不走採購或公文流程**
+（那些是 organization 帳號才有的關卡，審核動輒 2-6 週）。
+
+但有兩件事要先知道：
+
+| 項目 | 個人帳號的實況 |
+|---|---|
+| 公開顯示的名稱 | **你的法定姓名**。Apple 個人帳號沒有自訂開發者名稱的選項，App Store 上顯示的就是本名，無法像 Play 那樣自訂成 `Jeff LGK`。要顯示其他名稱只能改走 organization 帳號（又回到要 D-U-N-S） |
+| 費用 | **US$99／年，需持續續繳**（Play 是 US$25 一次性）。斷繳後 App 會從 App Store 下架，已安裝在使用者手機上的不受影響 |
+
+> ⚠️ **開通時間抓寬一點。** Apple 沒有公布個人申請的處理天數，只說付款後 24 小時內
+> 沒收到會員確認信就聯絡他們。開發者論壇上有卡在「enrollment is being processed」
+> 兩三週的案例。註冊時法定姓名填錯、或用別人的信用卡付款，都會造成延誤。
+> 這一關不需要 iPhone 就能推進，要辦就趁早。
+
+### 審查注意：別被當成官方 App
+
+個人名義送審沒有機關文件可以佐證資料來源，審查員有可能詢問 VSCC 資料與標籤照片的
+使用依據，或認為 App 看起來像官方出品。Android 那套作法直接沿用：
+
+- 完整描述開頭保留「**※ 本 APP 為第三方查詢工具，非 VSCC（車輛安全審驗中心）官方出品**」
+- **App Review Notes**（送審時給審查員看的備註欄）主動寫明資料取自公開資料庫
+  `b2c.vscc.org.tw`、App 不代表 VSCC
+- icon、截圖、主題圖片都不要出現 VSCC 標誌；截圖內若有知名隔熱紙品牌型號，考慮換通用型
+- 若被問到是否由政府機關或代表政府開發，一律答**否**（與 Play Console 清單 3.9 一致）
+- 上架地區只選台灣。歐盟 DSA 的 trader 身分**即使不在歐盟上架也要申報**；
+  公開地址、電話與 email 的要求，只針對在歐盟上架的 trader
+
 ### App Store Connect 要準備的資料
 
 | 項目 | 內容／注意事項 |
 |---|---|
-| 開發者帳號 | Apple Developer Program US$99/年。機關名義需 **D-U-N-S 號碼**，審核 2-6 週，建議先問公路局資訊室是否已有機關帳號可掛 |
+| 開發者帳號 | Apple Developer Program US$99/年，**個人**帳號（注意事項見上） |
 | App 名稱 | 認證隔熱紙查詢（與 Android 版一致） |
 | Bundle ID | `com.jefflgk.tintapp`（Release 組態；Debug 用 `.dev` 另一組，見第 3 節） |
 | 隱私權政策網址 | 沿用現有的 `docs/privacy.html` 線上位址 |
 | 隱私權標示 | App 不收集任何個人資料 → 選「不收集資料」；相機與相片僅在裝置端處理 |
 | 出口合規 | Info.plist 已設 `ITSAppUsesNonExemptEncryption = false`，不會再問 |
-| 截圖 | 必備 **6.9 吋 iPhone**（1290×2796 或 1320×2868）；若支援 iPad 還要 13 吋 |
+| 截圖 | 必備 **6.9 吋 iPhone**（1290×2796 或 1320×2868）；若支援 iPad 還要 13 吋。**模擬器截圖 Apple 接受，這項不必等實機** |
 | 審查時間 | 通常 1-3 天；首次送審可能較久 |
 
 **小技巧：** 若不想另外準備 iPad 截圖，可在 Xcode 的 `Runner` → `General` →
 `Supported Destinations` 移除 iPad（或設 `TARGETED_DEVICE_FAMILY = 1`），
-改為僅支援 iPhone。
+改為僅支援 iPhone。不過 iPad 已實測通過（見 `docs/IPAD_TESTING.md`），
+建議保留支援，補一組 13 吋截圖即可。
 
-建議正式送審前先用 **TestFlight** 發給同事試用一輪。
+建議正式送審前先用 **TestFlight** 發給同事試用一輪（需付費帳號，免費帳戶做不到）。
 
 ---
 
