@@ -70,7 +70,7 @@ Xcode 左側點 `Runner` → `Signing & Capabilities` → `Debug` 分頁：
 - 勾 **Automatically manage signing**
 - `Team` 選你的 Apple 帳戶（Personal Team 也可以）
 - Bundle ID 會顯示 `com.jefflgk.tintapp.dev`，**不要改**
-  （Debug 用 `.dev`、Release 用 `com.jefflgk.tintapp`，分開的原因見 `IOS_SETUP.md` 第 3 節）
+  （Debug／Profile 用 `.dev`、Release 用 `com.jefflgk.tintapp`，分開的原因見 `IOS_SETUP.md` 第 3 節）
 
 換機器或重灌後要重設一次。
 
@@ -102,11 +102,16 @@ Xcode 左側點 `Runner` → `Signing & Capabilities` → `Debug` 分頁：
 > | 要做的事 | 用哪個模式 |
 > |---|---|
 > | 邊改邊測、要 hot reload | **Debug**，但必須全程保持 `flutter run` 連著 Mac |
-> | 拿著 iPad 離開 Mac 自己操作、給別人試用 | **Release**（或 Profile） |
+> | 拿著 iPad 離開 Mac 自己操作、給別人試用 | **Profile**（`flutter run --profile`） |
 >
-> Release 版的 Bundle ID 是 `com.jefflgk.tintapp`，與 Debug 的
-> `com.jefflgk.tintapp.dev` **不同**，iOS 視為兩個 App，桌面會並存兩個圖示。
-> 只留一個的話，用 `xcrun devicectl device uninstall app --device <UDID> <bundle id>` 移除另一個。
+> Profile 與 Debug 共用 Bundle ID `com.jefflgk.tintapp.dev`，後裝的會蓋掉先裝的，
+> 桌面只會有一個圖示。裝過 Debug 之後要拔線使用，記得再裝一次 Profile。
+>
+> **付費開發者帳號開通前，不要把 Release 版裝到 iPad。** Release 用的是正式的
+> `com.jefflgk.tintapp`，用免費帳戶簽章會把它註冊到 Personal Team 名下，
+> 日後付費帳號可能註冊不了（原因見 `IOS_SETUP.md` 第 3 節）。
+> 之前裝過的 Release 版是另一個圖示，可以用
+> `xcrun devicectl device uninstall app --device <UDID> com.jefflgk.tintapp` 移除。
 
 ```bash
 flutter devices
@@ -116,10 +121,16 @@ flutter devices
 flutter run -d <iPad 的裝置名稱>
 ```
 
+要拔線獨立使用時，改跑 Profile 版。裝好後在終端機按 `q` 結束，就能拔線從桌面點開：
+
+```bash
+flutter run --profile -d <iPad 的裝置名稱>
+```
+
 第一次安裝後 App 會裝上去但打不開，要在
 **iPad 設定 → 一般 → VPN 與裝置管理 → 開發者 App → 信任**。
 
-免費 Apple 帳戶簽出來的憑證 7 天後失效，App 會開不起來，重跑一次 `flutter run` 即可。
+免費 Apple 帳戶簽出來的憑證 7 天後失效，App 會開不起來，重跑一次原本的安裝指令即可（拔線使用的話要帶 `--profile`）。
 TestFlight 與上架需要付費開發者帳號（US$99/年），流程見 `IOS_SETUP.md` 第 5 節。
 
 跑完記得還原被 Flutter 改掉的專案檔（原因見 1-3 節的提醒）：
@@ -131,7 +142,7 @@ git restore ios/Runner.xcodeproj/project.pbxproj
 想分成建置與安裝兩步、而不要常駐在 `flutter run` 的互動模式，可以改用：
 
 ```bash
-flutter build ios --debug && flutter install -d <iPad 的 UDID>
+flutter build ios --profile && flutter install --profile -d <iPad 的 UDID>
 ```
 
 ---
@@ -196,7 +207,7 @@ flutter pub get && flutter test
 | `git pull` 在 Mac 上要帳密 | Mac mini 的 `origin` 是 SSH 且金鑰已掛好，不該再問。會問表示跑到別的 clone 了 |
 | Windows `git push` 要帳密 | Windows 那邊是 HTTPS，用 personal access token。不必改 SSH |
 | iPad 上 App 圖示是灰的／點了閃退 | 憑證過期（免費帳戶 7 天），重跑 `flutter run` |
-| 點桌面圖示跳出 `debug mode Flutter apps can only be launched from Flutter tooling...` | 裝的是 Debug 版，正常現象。要獨立執行請改 `flutter build ios --release`（見 1-4 節） |
+| 點桌面圖示跳出 `debug mode Flutter apps can only be launched from Flutter tooling...` | 裝的是 Debug 版，正常現象。要獨立執行請改跑 `flutter run --profile`（見 1-4 節） |
 | Xcode 報 `Sandbox: rsync deny file-write` | Build Settings → `ENABLE_USER_SCRIPT_SANDBOXING` 設 `NO` |
 | 中文完全辨識不到、英數字正常 | Chinese pod 沒裝成功，檢查 `ios/Podfile` 並重跑 `pod install` |
 | iOS 建置後 `git status` 多出 `project.pbxproj` 改動 | 正常，Flutter 每次建置都會寫入 `DEVELOPMENT_TEAM`。`git restore ios/Runner.xcodeproj/project.pbxproj` 還原 |
