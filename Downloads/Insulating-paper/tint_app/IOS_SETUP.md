@@ -249,7 +249,7 @@ Android 版本來就是這樣上的（Play Console 帳戶類型「個人」、�
 | App 名稱 | 認證隔熱紙查詢（與 Android 版一致） |
 | Bundle ID | `com.jefflgk.tintapp`（Release 組態；Debug 用 `.dev` 另一組，見第 3 節） |
 | 隱私權政策網址 | 沿用現有的 `docs/privacy.html` 線上位址 |
-| 隱私權標示 | App 不收集任何個人資料 → 選「不收集資料」；相機與相片僅在裝置端處理 |
+| 隱私權標示 | **不可選「不收集資料」**：ML Kit 會傳送診斷與使用統計給 Google。勾「裝置 ID」「產品互動」「效能資料」「其他診斷資料」，用途皆為「分析」，皆不連結身分、不用於追蹤。照片與辨識文字僅在裝置端處理，不用勾。依據：[ML Kit iOS 資料揭露](https://developers.google.com/ml-kit/ios-data-disclosure) |
 | 出口合規 | Info.plist 已設 `ITSAppUsesNonExemptEncryption = false`，不會再問 |
 | 截圖 | 必備 **6.9 吋 iPhone**（1290×2796 或 1320×2868）；若支援 iPad 還要 13 吋。目前**無法用這台的模擬器截**：ML Kit 沒有 arm64 模擬器版，App 只能編成 x86_64，而 iOS 27.2 模擬器只支援 arm64 |
 | 審查時間 | 通常 1-3 天；首次送審可能較久 |
