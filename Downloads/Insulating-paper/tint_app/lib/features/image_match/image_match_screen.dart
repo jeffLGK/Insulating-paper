@@ -6,6 +6,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/image/temp_photo_cleaner.dart';
 import 'camera_capture_screen.dart';
 import 'image_match_providers.dart';
 import 'match_result_screen.dart';
@@ -81,7 +82,11 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
       ],
     );
     if (cropped == null) return null;
-    return cropped.readAsBytes();
+    try {
+      return await cropped.readAsBytes();
+    } finally {
+      await TempPhotoCleaner.deleteTemp(cropped.path);
+    }
   }
 
   // ── 相機拍照流程 ───────────────────────────────────────────────
@@ -130,7 +135,13 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
       );
       if (xFile == null || !mounted) return;
 
-      final croppedBytes = await _cropImage(xFile.path);
+      final Uint8List? croppedBytes;
+      try {
+        croppedBytes = await _cropImage(xFile.path);
+      } finally {
+        // 選圖套件複製到暫存空間的副本；相簿原圖不受影響。
+        await TempPhotoCleaner.deleteTemp(xFile.path);
+      }
       if (croppedBytes == null || !mounted) return;
 
       await _doMatch(croppedBytes);

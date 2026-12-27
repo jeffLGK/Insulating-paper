@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img_lib;
 
+import '../../core/image/temp_photo_cleaner.dart';
 import 'widgets/viewfinder_overlay.dart';
 
 // ── 頂層 isolate 裁切函式 ──────────────────────────────────────────
@@ -145,7 +146,13 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     setState(() => _isCapturing = true);
     try {
       final xFile = await _controller!.takePicture();
-      final fullBytes = await File(xFile.path).readAsBytes();
+      final Uint8List fullBytes;
+      try {
+        fullBytes = await File(xFile.path).readAsBytes();
+      } finally {
+        // 已讀進記憶體，立即刪除暫存照片（不等待，避免拖慢拍照）。
+        unawaited(TempPhotoCleaner.deleteCapture(xFile.path));
+      }
 
       // 依取景框範圍自動裁切（在背景 isolate 執行，不阻塞 UI）
       final frame = _frameNotifier.value;
