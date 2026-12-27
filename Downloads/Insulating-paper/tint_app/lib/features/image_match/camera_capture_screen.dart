@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:camera/camera.dart';
@@ -36,6 +37,9 @@ Uint8List _doCrop(List<dynamic> args) {
 
 // ── 相機畫面 ──────────────────────────────────────────────────────
 
+/// 相機啟動的等待上限。
+const _kInitTimeout = Duration(seconds: 10);
+
 /// 帶可調整取景框的相機畫面。
 /// 使用者可任意縮放取景框，拍照後自動裁切至框內範圍，
 /// 將裁切後的 Uint8List 回傳給呼叫方（不需要再次裁切）。
@@ -50,6 +54,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     with WidgetsBindingObserver {
   CameraController? _controller;
   bool _isInitialized = false;
+
+  /// 相機啟動中，避免重複開啟。
+  bool _isInitializing = false;
+
+  /// App 目前失去焦點（控制中心、切換 App、系統提示等）。
+  bool _isInactive = false;
   bool _isCapturing = false;
   FlashMode _flashMode = FlashMode.off;
   String? _errorMsg;
@@ -65,8 +75,12 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
   }
 
   Future<void> _initCamera() async {
+    if (_isInitializing || _controller != null) return;
+    _isInitializing = true;
+    CameraController? controller;
     try {
       final cameras = await availableCameras();
+      if (!mounted) return;
       if (cameras.isEmpty) {
         setState(() => _errorMsg = '未找到可用相機');
         return;
@@ -75,31 +89,54 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      final controller = CameraController(
+      controller = CameraController(
         camera,
         ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: ImageFormatGroup.jpeg,
       );
-      await controller.initialize();
-      if (!mounted) return;
+      // 相機若遲遲不回應，改顯示錯誤與「重試」，不要無限轉圈。
+      await controller.initialize().timeout(_kInitTimeout);
+      // 啟動期間畫面已關閉或 App 失去焦點：釋放相機，恢復時再重開。
+      if (!mounted || _isInactive) {
+        unawaited(controller.dispose());
+        return;
+      }
       _controller = controller;
-      setState(() => _isInitialized = true);
+      setState(() {
+        _isInitialized = true;
+        _flashMode = FlashMode.off; // 新的 controller 一律從關閉開始
+      });
+    } on TimeoutException {
+      // dispose 會等待啟動完成，逾時的情況不可 await。
+      unawaited(controller?.dispose());
+      if (mounted) setState(() => _errorMsg = '相機沒有回應，請重試');
     } catch (e) {
+      unawaited(controller?.dispose());
       if (mounted) setState(() => _errorMsg = '相機初始化失敗：$e');
+    } finally {
+      _isInitializing = false;
     }
+  }
+
+  void _retry() {
+    setState(() => _errorMsg = null);
+    _initCamera();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized) return;
     if (state == AppLifecycleState.inactive) {
-      ctrl.dispose();
+      _isInactive = true;
+      final ctrl = _controller;
+      if (ctrl == null) return;
       _controller = null;
-      if (mounted) setState(() => _isInitialized = false);
+      setState(() => _isInitialized = false);
+      ctrl.dispose();
     } else if (state == AppLifecycleState.resumed) {
-      _initCamera();
+      _isInactive = false;
+      // 失去焦點時已把 _controller 設為 null，這裡必須重新開啟。
+      if (_errorMsg == null) _initCamera();
     }
   }
 
@@ -170,8 +207,22 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     );
   }
 
-  Widget _buildLoading() => const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+  Widget _buildLoading() => Stack(
+        children: [
+          const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          ),
+          SafeArea(
+            child: Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: _iconBtn(
+                icon: Icons.close,
+                onTap: () => Navigator.pop(context),
+              ),
+            ),
+          ),
+        ],
       );
 
   Widget _buildError() => Center(
@@ -187,6 +238,10 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _retry,
+              child: const Text('重試'),
+            ),
             TextButton(
               onPressed: () => Navigator.pop(context),
               child:
