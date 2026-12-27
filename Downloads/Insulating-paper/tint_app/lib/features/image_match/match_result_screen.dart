@@ -64,9 +64,9 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
                 style: const TextStyle(fontSize: 15),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 '首次執行 OCR 模型載入約需數秒',
-                style: TextStyle(fontSize: 12, color: kTextSecondary),
+                style: TextStyle(fontSize: 12, color: context.textSecondary),
               ),
             ],
           ),
@@ -109,25 +109,25 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Colors.orange, width: 1.2),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded,
+                        const Icon(Icons.warning_amber_rounded,
                             color: Colors.orange, size: 18),
-                        SizedBox(width: 6),
+                        const SizedBox(width: 6),
                         Text(
                           '請注意',
                           style: TextStyle(
-                              color: kTextWarning,
+                              color: context.textWarning,
                               fontWeight: FontWeight.bold,
                               fontSize: 14),
                         ),
                       ],
                     ),
-                    SizedBox(height: 6),
-                    Text(
+                    const SizedBox(height: 6),
+                    const Text(
                       '您拍攝的照片為「專業機構印製」標貼，\n'
                       '本功能僅支援「申請者自行烙印」的標貼。\n'
                       '請改用「序號查詢」功能進行查詢。',
@@ -220,7 +220,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
               Text(
                 state.errorMessage ?? '無符合資料',
                 style:
-                    const TextStyle(fontSize: 15, color: kTextSecondary),
+                    TextStyle(fontSize: 15, color: context.textSecondary),
                 textAlign: TextAlign.center,
               ),
               if (state.ocrRawText != null) ...[
@@ -233,6 +233,7 @@ class _MatchResultScreenState extends ConsumerState<MatchResultScreen> {
                   ),
                   child: Text(
                     'OCR 擷取：\n${state.ocrRawText}',
+                    // 底色固定為淺灰、不隨主題變，所以固定用淺色版文字色
                     style: const TextStyle(fontSize: 12, color: kTextSecondary),
                   ),
                 ),
@@ -283,7 +284,7 @@ class _OcrTextBarState extends State<_OcrTextBar> {
               child: Text(
                 _expanded ? widget.ocrText : preview,
                 style:
-                    const TextStyle(fontSize: 12, color: kTextSuccess),
+                    TextStyle(fontSize: 12, color: context.textSuccess),
                 maxLines: _expanded ? null : 1,
                 overflow:
                     _expanded ? null : TextOverflow.ellipsis,
@@ -360,15 +361,15 @@ class _ResultCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded,
+                      const Icon(Icons.warning_amber_rounded,
                           color: Colors.orange, size: 18),
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Text(
                         '請注意',
                         style: TextStyle(
-                            color: kTextWarning,
+                            color: context.textWarning,
                             fontWeight: FontWeight.bold,
                             fontSize: 14),
                       ),
@@ -393,8 +394,9 @@ class _ResultCard extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('拍攝圖片',
-                    style: TextStyle(fontSize: 12, color: kTextSecondary)),
+                Text('拍攝圖片',
+                    style: TextStyle(
+                        fontSize: 12, color: ctx.textSecondary)),
                 const SizedBox(height: 4),
                 _imageBox(
                   height: imgH,
@@ -406,8 +408,9 @@ class _ResultCard extends StatelessWidget {
                       : _placeholder(imgH),
                 ),
                 const SizedBox(height: 10),
-                const Text('資料庫圖片（申請者自行烙印）',
-                    style: TextStyle(fontSize: 12, color: kTextSecondary)),
+                Text('資料庫圖片（申請者自行烙印）',
+                    style: TextStyle(
+                        fontSize: 12, color: ctx.textSecondary)),
                 const SizedBox(height: 4),
                 _imageBox(
                   height: imgH,
@@ -448,15 +451,15 @@ class _ResultCard extends StatelessWidget {
                             ),
                   ),
                   const Divider(height: 16),
-                  _infoRow('認證號碼', product.certNumber),
+                  _infoRow(context, '認證號碼', product.certNumber),
                   if (product.visibleLight != null)
-                    _infoRow('可見光穿透率', '${product.visibleLight}%'),
+                    _infoRow(context, '可見光穿透率', '${product.visibleLight}%'),
                   if (product.heatRejection != null)
-                    _infoRow('隔熱率', '${product.heatRejection}%'),
+                    _infoRow(context, '隔熱率', '${product.heatRejection}%'),
                   if (product.uvRejection != null)
-                    _infoRow('紫外線阻隔率', '${product.uvRejection}%'),
+                    _infoRow(context, '紫外線阻隔率', '${product.uvRejection}%'),
                   if (product.standard != null)
-                    _infoRow('標示方式', product.standard!),
+                    _infoRow(context, '標示方式', product.standard!),
                 ],
               ),
             ),
@@ -468,14 +471,15 @@ class _ResultCard extends StatelessWidget {
     );
   }
 
-  Widget _infoRow(String label, String value) => Padding(
+  Widget _infoRow(BuildContext context, String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           children: [
             SizedBox(
               width: 100,
               child: Text(label,
-                  style: const TextStyle(fontSize: 13, color: kTextSecondary)),
+                  style: TextStyle(
+                      fontSize: 13, color: context.textSecondary)),
             ),
             Expanded(
               child: Text(value,
@@ -569,14 +573,14 @@ class _ProductImage extends StatelessWidget {
             return Image.file(File(localPath),
                 height: height, fit: BoxFit.contain, width: double.infinity);
           }
-          return _networkOrPlaceholder();
+          return _networkOrPlaceholder(context);
         },
       );
     }
-    return _networkOrPlaceholder();
+    return _networkOrPlaceholder(context);
   }
 
-  Widget _networkOrPlaceholder() {
+  Widget _networkOrPlaceholder(BuildContext context) {
     // fallback：使用業者自行烙印圖的網路 URL（非「範例」圖）
     final url = product.selfBrandedImageUrl;
     if (url != null) {
@@ -591,36 +595,36 @@ class _ProductImage extends StatelessWidget {
           child: const Center(
               child: CircularProgressIndicator(strokeWidth: 2)),
         ),
-        errorWidget: (_, __, ___) => _empty(),
+        errorWidget: (_, __, ___) => _empty(context),
       );
     }
-    return _empty();
+    return _empty(context);
   }
 
-  Widget _empty() => Container(
+  Widget _empty(BuildContext context) => Container(
         height: height,
         decoration: BoxDecoration(
           color: Colors.orange.withValues(alpha: 0.07),
           border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.info_outline, color: Colors.orange, size: 28),
-            SizedBox(height: 8),
+            const Icon(Icons.info_outline, color: Colors.orange, size: 28),
+            const SizedBox(height: 8),
             Text(
               '無業者自行烙印的實際認證貼紙',
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: kTextWarning),
+                  color: context.textWarning),
               textAlign: TextAlign.center,
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
               '請改用「序號查詢」功能',
-              style: TextStyle(fontSize: 11, color: kTextSecondary),
+              style: TextStyle(fontSize: 11, color: context.textSecondary),
             ),
           ],
         ),

@@ -1058,8 +1058,8 @@ class _DetailBody extends StatelessWidget {
                 if (img.label.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(img.label,
-                      style: const TextStyle(
-                          fontSize: 11, color: kTextSecondary)),
+                      style: TextStyle(
+                          fontSize: 11, color: context.textSecondary)),
                 ],
               ],
             )).toList(),
@@ -1074,22 +1074,22 @@ class _DetailBody extends StatelessWidget {
               border: Border.all(
                   color: Colors.orange.withValues(alpha: 0.4), width: 1),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Icon(Icons.info_outline, color: Colors.orange, size: 28),
-                SizedBox(height: 8),
+                const Icon(Icons.info_outline, color: Colors.orange, size: 28),
+                const SizedBox(height: 8),
                 Text(
                   '無業者自行烙印的實際認證貼紙',
                   style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: kTextWarning),
+                      color: context.textWarning),
                   textAlign: TextAlign.center,
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   '本產品僅有專業機構印製的範例圖\n建議改用「序號查詢」功能查看詳細資訊',
-                  style: TextStyle(fontSize: 12, color: kTextSecondary),
+                  style: TextStyle(fontSize: 12, color: context.textSecondary),
                   textAlign: TextAlign.center,
                 ),
               ],

@@ -45,11 +45,11 @@ class _FontScaleSheet extends ConsumerWidget {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
                 '會同步影響整個 APP 的所有文字。',
-                style: TextStyle(color: kTextSecondary),
+                style: TextStyle(color: context.textSecondary),
               ),
             ),
             const SizedBox(height: 12),
@@ -120,18 +120,18 @@ class _ScaleOption extends StatelessWidget {
                         ),
                         if (scale == FontScale.medium) ...[
                           const SizedBox(width: 6),
-                          const Text(
+                          Text(
                             '（預設）',
-                            style:
-                                TextStyle(fontSize: 12, color: kTextSecondary),
+                            style: TextStyle(
+                                fontSize: 12, color: context.textSecondary),
                           ),
                         ],
                       ],
                     ),
                     Text(
                       '× ${scale.factor.toStringAsFixed(2)}',
-                      style:
-                          const TextStyle(fontSize: 12, color: kTextSecondary),
+                      style: TextStyle(
+                          fontSize: 12, color: context.textSecondary),
                     ),
                   ],
                 ),

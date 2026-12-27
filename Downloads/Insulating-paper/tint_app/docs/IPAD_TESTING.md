@@ -149,19 +149,23 @@ flutter build ios --profile && flutter install --profile -d <iPad 的 UDID>
 
 ## 2. iPad 必測清單
 
-iPhone 的必測項目見 `IOS_SETUP.md` 第 4 節，以下是 iPad 才需要特別看的：
+iPhone 的必測項目見 `IOS_SETUP.md` 第 4 節，以下是 iPad 才需要特別看的。
+已打勾的項目於 2026-12-27 在 iPad（A16）上以 Profile 版 `1.1.0+11` 實測通過：
 
-- [ ] **橫向（landscape）版面不破** — iPad 預設就是橫著用，這是 iPhone 測不到的
-- [ ] 分割畫面／Slide Over 下不崩版
-- [ ] 大螢幕上的列表與卡片不會只佔左半邊、右邊一片空白
-- [ ] 字體大小調整（`font_scale_sheet.dart`）在 iPad 的尺規下仍正常
+- [x] **橫向（landscape）版面不破** — iPad 預設就是橫著用，這是 iPhone 測不到的
+- [x] 分割畫面／Slide Over 下不崩版
+- [x] 大螢幕上的列表與卡片不會只佔左半邊、右邊一片空白
+- [x] 字體大小調整（`font_scale_sheet.dart`）在 iPad 的尺規下仍正常
 - [ ] **新配色在 iPad 螢幕上的對比度**（`43884ef` 那輪的改動）—
       iPad 面板偏冷，淺橘提示區塊上的 `kTextWarning` 要實際看一眼
-- [ ] **相機拍標貼 → 中文 OCR** — iPad 後鏡頭規格比 iPhone 差，
+      - ✅ **深色模式**：2026-12-27 初測不合格（橘色提示框內 2.95:1、2.67:1，
+        文字色只照白底挑），補上深色模式亮色後重測為 9.54:1、8.79:1
+      - 淺色模式尚未在 iPad 上實看
+- [x] **相機拍標貼 → 中文 OCR** — iPad 後鏡頭規格比 iPhone 差，
       對焦與解析度都可能影響辨識率，務必實測
-- [ ] **關鍵字搜尋回得了結果** — 驗證 iPadOS 的 libsqlite3 有 `fts4`；
+- [x] **關鍵字搜尋回得了結果** — 驗證 iPadOS 的 libsqlite3 有 `fts4`；
       若沒有會走 `c6ab13c` 那段 LIKE 降級，結果仍應正確但速度較慢
-- [ ] 彈窗／sheet 在大螢幕上的呈現位置合理
+- [x] 彈窗／sheet 在大螢幕上的呈現位置合理（進階篩選、字體大小、右上角選單，直橫向皆看過）
 
 ---
 

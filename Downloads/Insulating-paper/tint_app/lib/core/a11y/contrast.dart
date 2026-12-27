@@ -9,6 +9,11 @@
 // 不到 4.5:1，所以文字請用下面這幾個常數，不要直接用 Colors.xxx。
 //
 // 括號內的比值為白底（#FFFFFF）上的實測對比度。
+//
+// 深色模式：kTextXxx 是照白底挑的深色，放在深色介面上只剩 2.3 ~ 3.4:1。
+// widget 裡請一律用檔案下方的 `context.textXxx`，它會依目前主題自動選用
+// kTextXxx（淺色）或 kTextXxxDark（深色）。只有「底色固定、不隨主題變」的
+// 地方（例如固定淺灰底、固定深綠按鈕）才直接用 kTextXxx。
 
 import 'package:flutter/material.dart';
 
@@ -50,6 +55,43 @@ const Color kTextPurple = Color(0xFF9C27B0);
 /// 只有 2.0:1，是全 APP 最嚴重的一處。圖示仍可用原本的 Colors.orange，
 /// WCAG 的文字對比度規範不涵蓋圖示。
 const Color kTextWarning = Color(0xFFBF360C);
+
+// ── 深色模式用的亮色 ────────────────────────────────────────────────
+//
+// 色相與上面的淺色版對應，明度提高到在 M3 深色主題的各種底色（頁面、
+// bottom sheet、dialog、淺橘／淺綠提示區塊、選取中的列）上都超過 4.5:1，
+// 由 test/a11y_contrast_test.dart 逐組驗證。
+
+/// [kTextSecondary] 的深色模式版（= grey.shade400）。
+const Color kTextSecondaryDark = Color(0xFFBDBDBD);
+
+/// [kTextBlueGrey] 的深色模式版（= blueGrey.shade200）。
+const Color kTextBlueGreyDark = Color(0xFFB0BEC5);
+
+/// [kTextSuccess] 的深色模式版（= green.shade300）。
+const Color kTextSuccessDark = Color(0xFF81C784);
+
+/// [kTextInfo] 的深色模式版（= blue.shade300）。
+const Color kTextInfoDark = Color(0xFF64B5F6);
+
+/// [kTextPurple] 的深色模式版（= purple.shade200）。
+const Color kTextPurpleDark = Color(0xFFCE93D8);
+
+/// [kTextWarning] 的深色模式版（= orange.shade300）。
+const Color kTextWarningDark = Color(0xFFFFB74D);
+
+/// 依目前主題的明暗取用文字色。淺色模式回傳的就是 kTextXxx 原值。
+extension AppTextColors on BuildContext {
+  Color _pick(Color light, Color dark) =>
+      Theme.of(this).brightness == Brightness.dark ? dark : light;
+
+  Color get textSecondary => _pick(kTextSecondary, kTextSecondaryDark);
+  Color get textBlueGrey => _pick(kTextBlueGrey, kTextBlueGreyDark);
+  Color get textSuccess => _pick(kTextSuccess, kTextSuccessDark);
+  Color get textInfo => _pick(kTextInfo, kTextInfoDark);
+  Color get textPurple => _pick(kTextPurple, kTextPurpleDark);
+  Color get textWarning => _pick(kTextWarning, kTextWarningDark);
+}
 
 /// 在 `Colors.black87` 與 `Colors.white` 之間挑對比度較高者。
 ///
