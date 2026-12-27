@@ -1,4 +1,4 @@
-﻿name: tint_app
+name: tint_app
 description: 隔熱紙標籤辨識與搜尋 APP
 publish_to: none
 version: 1.1.0+13
@@ -31,6 +31,7 @@ dependencies:
   permission_handler: ^11.3.1
   google_mlkit_text_recognition: ^0.13.0
   package_info_plus: ^8.0.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

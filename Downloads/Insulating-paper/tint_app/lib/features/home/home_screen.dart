@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'about_section.dart';
 import '../search/search_screen.dart';
 import '../cert_search/cert_search_screen.dart';
 import '../favorites/favorites_screen.dart';
@@ -211,7 +212,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 // ── 關於 / App 資訊對話框 ────────────────────────────────────────────
 //
-// 顯示：App 版本與打包日期、目前資料筆數、最近一次資料同步時間。
+// 顯示：App 版本與打包日期、目前資料筆數、最近一次資料同步時間、
+// 非官方聲明、聯絡 Email 與隱私權政策。
 // 從首頁啟動時自動彈出一次，亦提供搜尋頁的「關於」按鈕呼叫。
 Future<void> showAppInfoDialog(
   BuildContext context, {
@@ -229,6 +231,7 @@ Future<void> showAppInfoDialog(
   await showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true, // 小螢幕或特大字體時內容可捲動
       title: const Row(
         children: [
           Icon(Icons.shield_outlined),
@@ -275,6 +278,7 @@ Future<void> showAppInfoDialog(
               ),
             ],
           ),
+          const AboutSection(),
         ],
       ),
       actions: [
