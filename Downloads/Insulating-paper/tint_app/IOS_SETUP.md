@@ -127,7 +127,7 @@ open ios/Runner.xcworkspace
 在 Xcode 左側點 `Runner` → `Signing & Capabilities`，上方分頁切到 `Debug`：
 
 1. 勾選 **Automatically manage signing**
-2. `Team` 選你的 Apple 帳戶（個人 Team；本專案以個人名義發布，見第 5 節）
+2. `Team` 選你的 Apple 帳戶（付費個人團隊，已於 2026-12-27 開通，見第 5 節）
 3. `Bundle Identifier` 此處會顯示 `com.jefflgk.tintapp.dev`（Debug 專用，原因見下）
 4. 確認 `Background Modes` 中的 **Background fetch** 已勾選（Info.plist 已設定，Xcode 會自動帶出）
 
@@ -137,34 +137,36 @@ open ios/Runner.xcworkspace
 
 | 組態 | Bundle ID | 用途 |
 |---|---|---|
-| Debug / Profile | `com.jefflgk.tintapp.dev` | 免費 Apple 帳戶實機測試（`flutter run` 預設走這組） |
+| Debug / Profile | `com.jefflgk.tintapp.dev` | 開發與實機測試（`flutter run` 預設走這組） |
 | Release | `com.jefflgk.tintapp` | 正式上架，與 Android 版一致 |
 
-免費簽章時 Xcode 會把 Bundle ID 註冊到個人 Team 名下，而 App ID 在 Apple 是全球唯一。
-若測試階段就用掉 `com.jefflgk.tintapp`，日後付費帳號要註冊同一個識別碼時可能會被擋，
-而免費帳戶沒有開發者後台可以自行釋放。分成兩組即可完全避開這個風險。
+分成兩組後，測試版與日後從 App Store 安裝的正式版可以同時裝在同一台裝置上，
+資料各自獨立、互不覆蓋，所以維持現狀，不要併回同一個 ID。
 
-> **改以個人名義發布後，這個分組仍然必要。** 就算付費方案加入的是同一個 Apple 帳戶，
-> 開發者論壇上仍有人回報：識別碼先被免費的 Personal Team 註冊後，付費 Team 就註冊不了。
-> Apple 官方文件沒有說明這種情況如何處理，所以不要把兩組併回同一個 ID。
->
-> 同理，**付費帳號開通前，盡量不要用免費帳戶簽 Release 版裝到實機**，那會用到正式的
-> `com.jefflgk.tintapp`。要拔線獨立使用請改跑 Profile 版（`flutter run --profile`），
-> 它用的是 `.dev`，而且可以直接從桌面點開。
+> **當初的顧慮已解除。** 分組原本是怕免費的 Personal Team 先註冊了 `com.jefflgk.tintapp`，
+> 付費後反而註冊不了。2026-12-27 開通時，Apple 把原本的 Personal Team 直接升級成付費團隊，
+> Team ID 不變，兩個 Bundle ID 都已在付費團隊名下
+> （可在 [Identifiers](https://developer.apple.com/account/resources/identifiers/list) 查看）。
 
 設定位置：`ios/Runner.xcodeproj/project.pbxproj` 的 `PRODUCT_BUNDLE_IDENTIFIER`，
 或在 Xcode → `Runner` → `Build Settings` → 搜尋 `Product Bundle Identifier`
 → 點開左側三角形即可分組態檢視。
 
-### 還沒有付費開發者帳號也能先測
+### 簽章效期
 
-免費帳號就是一般的 Apple 帳戶（Apple 2024 年底起將「Apple ID」正名為「Apple 帳戶」），
-不需另外申請開發者方案。把它登入 Xcode（`Xcode` → `Settings…` → `Accounts` → 左下角 `+`
-→ `Apple ID`），Xcode 會自動產生一個 **Personal Team**，即可簽章安裝到自己的 iPhone。
+付費團隊簽出來的描述檔（provisioning profile）效期一年，不必再每週重裝。
+實際能用到哪天，以**描述檔與開發憑證兩者較早到期的為準**：
+目前這組憑證是 **2027-12-12** 到期，到期前重新建置安裝一次即可。
 
-憑證有效期 7 天，到期後 App 會開不起來，重跑一次 `flutter run` 即可。
-**實機測試不必等開發者帳號核准**——相機、中文 OCR、本地通知、背景同步全都能測
-（這些都不是需要付費帳號的 entitlement）。免費帳號唯一做不到的是 TestFlight 與上架。
+檢查剛建置出來的 App 的描述檔到期日：
+
+```bash
+security cms -D -i build/ios/iphoneos/Runner.app/embedded.mobileprovision | grep -A1 ExpirationDate
+```
+
+如果到期日只有 7 天，代表 Xcode 還在沿用免費時期的舊描述檔。到
+`~/Library/Developer/Xcode/UserData/Provisioning Profiles/` 把該檔移走再重新建置，
+Xcode 就會向 Apple 取得新的（2026-12-27 實際遇過，這樣處理有效）。
 
 ---
 
@@ -219,13 +221,12 @@ Android 版本來就是這樣上的（Play Console 帳戶類型「個人」、�
 
 | 項目 | 個人帳號的實況 |
 |---|---|
-| 公開顯示的名稱 | **你的法定姓名**。Apple 個人帳號沒有自訂開發者名稱的選項，App Store 上顯示的就是本名，無法像 Play 那樣自訂成 `Jeff LGK`。要顯示其他名稱只能改走 organization 帳號（又回到要 D-U-N-S） |
+| 公開顯示的名稱 | **你的法定姓名**。Apple 個人帳號沒有自訂開發者名稱的選項，App Store 上顯示的就是註冊時填的英文姓名（與護照一致），無法像 Play 那樣自訂成 `Jeff LGK`。要顯示其他名稱只能改走 organization 帳號（又回到要 D-U-N-S） |
 | 費用 | **US$99／年，需持續續繳**（Play 是 US$25 一次性）。斷繳後 App 會從 App Store 下架，已安裝在使用者手機上的不受影響 |
 
-> ⚠️ **開通時間抓寬一點。** Apple 沒有公布個人申請的處理天數，只說付款後 24 小時內
-> 沒收到會員確認信就聯絡他們。開發者論壇上有卡在「enrollment is being processed」
-> 兩三週的案例。註冊時法定姓名填錯、或用別人的信用卡付款，都會造成延誤。
-> 這一關不需要 iPhone 就能推進，要辦就趁早。
+> ✅ **已於 2026-12-27 開通**，下次續約日 **2027-12-28**，年費 NT$3,400。
+> 申請表的姓名與地址只接受英文；付款後約 10 分鐘就收到 App Store Connect 的開通信。
+> 會員狀態與 Team ID 在 <https://developer.apple.com/account> 的 Membership details。
 
 ### 審查注意：別被當成官方 App
 
@@ -244,7 +245,7 @@ Android 版本來就是這樣上的（Play Console 帳戶類型「個人」、�
 
 | 項目 | 內容／注意事項 |
 |---|---|
-| 開發者帳號 | Apple Developer Program US$99/年，**個人**帳號（注意事項見上） |
+| 開發者帳號 | ✅ Apple Developer Program **個人**帳號，已開通（見上） |
 | App 名稱 | 認證隔熱紙查詢（與 Android 版一致） |
 | Bundle ID | `com.jefflgk.tintapp`（Release 組態；Debug 用 `.dev` 另一組，見第 3 節） |
 | 隱私權政策網址 | 沿用現有的 `docs/privacy.html` 線上位址 |
@@ -258,7 +259,7 @@ Android 版本來就是這樣上的（Play Console 帳戶類型「個人」、�
 改為僅支援 iPhone。不過 iPad 已實測通過（見 `docs/IPAD_TESTING.md`），
 建議保留支援，補一組 13 吋截圖即可。
 
-建議正式送審前先用 **TestFlight** 發給同事試用一輪（需付費帳號，免費帳戶做不到）。
+建議正式送審前先用 **TestFlight** 發給同事試用一輪。
 
 ---
 

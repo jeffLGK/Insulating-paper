@@ -4,9 +4,8 @@
 > 以及 Windows 筆電與 Mac mini 各自負責什麼。
 > 環境安裝、簽章原理、上架流程請看那一份，這裡不重複。
 >
-> 最後更新：2026-12-12。當時狀態：Mac mini 已完成 `pod install`，
-> 並已實際建置、安裝、啟動於 iPad（A16，iPadOS 27.2.1）驗證通過，
-> `origin/main` = `06219a0`，版號 `1.1.0+11`。
+> 最後更新：2026-12-27。當時狀態：付費開發者帳號已開通，iPad（A16，iPadOS 27.2.1）
+> 已改用一年期簽章安裝 Profile 版 `1.1.0+11`，第 2 節清單除淺色模式配色外均已實測。
 
 ---
 
@@ -68,7 +67,7 @@ open ios/Runner.xcworkspace
 Xcode 左側點 `Runner` → `Signing & Capabilities` → `Debug` 分頁：
 
 - 勾 **Automatically manage signing**
-- `Team` 選你的 Apple 帳戶（Personal Team 也可以）
+- `Team` 選你的 Apple 帳戶（付費個人團隊）
 - Bundle ID 會顯示 `com.jefflgk.tintapp.dev`，**不要改**
   （Debug／Profile 用 `.dev`、Release 用 `com.jefflgk.tintapp`，分開的原因見 `IOS_SETUP.md` 第 3 節）
 
@@ -107,11 +106,11 @@ Xcode 左側點 `Runner` → `Signing & Capabilities` → `Debug` 分頁：
 > Profile 與 Debug 共用 Bundle ID `com.jefflgk.tintapp.dev`，後裝的會蓋掉先裝的，
 > 桌面只會有一個圖示。裝過 Debug 之後要拔線使用，記得再裝一次 Profile。
 >
-> **付費開發者帳號開通前，不要把 Release 版裝到 iPad。** Release 用的是正式的
-> `com.jefflgk.tintapp`，用免費帳戶簽章會把它註冊到 Personal Team 名下，
-> 日後付費帳號可能註冊不了（原因見 `IOS_SETUP.md` 第 3 節）。
-> 之前裝過的 Release 版是另一個圖示，可以用
-> `xcrun devicectl device uninstall app --device <UDID> com.jefflgk.tintapp` 移除。
+> Release 版用的是正式的 `com.jefflgk.tintapp`，會是另一個圖示、資料也各自獨立。
+> 平常測試用 Profile 就好，要驗證正式版行為時才裝 Release，測試時別點錯圖示。
+> 不需要時可以用
+> `xcrun devicectl device uninstall app --device <UDID> com.jefflgk.tintapp` 移除
+> （該版本裡的收藏與資料會一併刪除）。
 
 ```bash
 flutter devices
@@ -127,11 +126,12 @@ flutter run -d <iPad 的裝置名稱>
 flutter run --profile -d <iPad 的裝置名稱>
 ```
 
-第一次安裝後 App 會裝上去但打不開，要在
+如果 App 裝上去卻打不開、提示開發者未受信任，到
 **iPad 設定 → 一般 → VPN 與裝置管理 → 開發者 App → 信任**。
 
-免費 Apple 帳戶簽出來的憑證 7 天後失效，App 會開不起來，重跑一次原本的安裝指令即可（拔線使用的話要帶 `--profile`）。
-TestFlight 與上架需要付費開發者帳號（US$99/年），流程見 `IOS_SETUP.md` 第 5 節。
+簽章效期約一年，目前這組到 **2027-12-12**，到期前接線重跑一次安裝指令即可
+（拔線使用的話要帶 `--profile`），App 內的資料會保留。
+效期的檢查方式見 `IOS_SETUP.md` 第 3 節，TestFlight 與上架流程見第 5 節。
 
 跑完記得還原被 Flutter 改掉的專案檔（原因見 1-3 節的提醒）：
 
@@ -210,7 +210,7 @@ flutter pub get && flutter test
 | `flutter devices` 在 Mac 上看不到 iPad | 線沒接好、iPad 沒按「信任這部電腦」、或開發者模式沒開（開完要重開機） |
 | `git pull` 在 Mac 上要帳密 | Mac mini 的 `origin` 是 SSH 且金鑰已掛好，不該再問。會問表示跑到別的 clone 了 |
 | Windows `git push` 要帳密 | Windows 那邊是 HTTPS，用 personal access token。不必改 SSH |
-| iPad 上 App 圖示是灰的／點了閃退 | 憑證過期（免費帳戶 7 天），重跑 `flutter run` |
+| iPad 上 App 圖示是灰的／點了閃退 | 簽章過期（目前這組到 2027-12-12），重跑 1-4 節的安裝指令 |
 | 點桌面圖示跳出 `debug mode Flutter apps can only be launched from Flutter tooling...` | 裝的是 Debug 版，正常現象。要獨立執行請改跑 `flutter run --profile`（見 1-4 節） |
 | Xcode 報 `Sandbox: rsync deny file-write` | Build Settings → `ENABLE_USER_SCRIPT_SANDBOXING` 設 `NO` |
 | 中文完全辨識不到、英數字正常 | Chinese pod 沒裝成功，檢查 `ios/Podfile` 並重跑 `pod install` |
@@ -226,7 +226,7 @@ flutter pub get && flutter test
 | 主機名稱 | `liangshiweideMac-mini`（帳號 `jeff`） | — |
 | git remote | SSH（`git@github.com:jeffLGK/Insulating-paper.git`） | HTTPS + token |
 | Flutter | 3.44.9 | 3.44.9（務必一致） |
-| Xcode | 27.2 | 無 |
+| Xcode | 27.3 | 無 |
 | CocoaPods | 已安裝，`pod install` 完成 | 無 |
 | Android 上架金鑰 | 無 | **只有這台，且不在版控** — 務必離線備份 |
 | iOS 簽章憑證 | 只在這台的鑰匙圈，Xcode 自動管理 | 無 |
