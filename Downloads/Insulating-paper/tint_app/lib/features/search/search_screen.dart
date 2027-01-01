@@ -18,7 +18,6 @@ import 'advanced_filters_providers.dart';
 import 'advanced_filters_sheet.dart';
 import '../settings/font_scale_sheet.dart';
 import '../home/home_screen.dart' show showAppInfoDialog;
-import '../../core/font_scale.dart';
 import '../../core/database/app_database.dart';
 import '../../data/models/tint_product.dart';
 import '../../data/datasources/car_safety_scraper.dart';
@@ -335,17 +334,12 @@ class _ProductList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fontScale = ref.watch(fontScaleProvider);
-    // 原本 itemExtent 寫死 104 是為了捲動效能，但會把字級放大後的卡片內容
-    // 裁掉（綠色 chip 被切）。中字級時保留原優化；其他字級放棄固定高度，
-    // 讓 ListView 自動測量。700 筆資料下 lazy build 仍可接受。
-    final itemExtent = fontScale == FontScale.medium ? 104.0 : null;
-
+    // 不設 itemExtent：認證號折成 2 行時，固定高度會讓「可見光」標籤
+    // 超出卡片。由 ListView 自動測量，列表為 lazy build，效能可接受。
     return ListView.builder(
       controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: state.items.length + (state.hasMore ? 1 : 0),
-      itemExtent: itemExtent,
       addAutomaticKeepAlives: false, // 捲出視窗的 item 立即釋放，減少記憶體累積
       addRepaintBoundaries: true,
       cacheExtent: 600, // 預渲染上下 600px，減少邊緣 jank
@@ -468,18 +462,14 @@ class _ProductCard extends StatelessWidget {
                 ),
               ),
               // 按鈕組
-              SizedBox(
-                width: 100,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    _FavoriteButton(id: id),
-                    const SizedBox(width: 4),
-                    _ComparisonButton(id: id),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right, size: 20),
-                  ],
-                ),
+              // 不寫死寬度：兩顆按鈕各佔 48 的點擊範圍，固定 100 會溢出
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _FavoriteButton(id: id),
+                  _ComparisonButton(id: id),
+                  const Icon(Icons.chevron_right, size: 20),
+                ],
               ),
             ],
           ),
