@@ -453,7 +453,8 @@ class _ResultCard extends StatelessWidget {
                   const Divider(height: 16),
                   _infoRow(context, '認證號碼', product.certNumber),
                   if (product.visibleLight != null)
-                    _infoRow(context, '可見光穿透率', '${product.visibleLight}%'),
+                    // 資料本身已含 %（如「70%以上」），不再加單位
+                    _infoRow(context, '可見光穿透率', product.visibleLight!),
                   if (product.heatRejection != null)
                     _infoRow(context, '隔熱率', '${product.heatRejection}%'),
                   if (product.uvRejection != null)

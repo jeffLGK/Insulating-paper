@@ -108,7 +108,7 @@ class _ComparisonTable extends ConsumerWidget {
       ('紫外線阻隔率', (p) => p.uvRejection ?? '—'),
       ('紅外線阻隔率', (p) => p.irRejection ?? '—'),
       ('總熱能阻隔率', (p) => p.heatRejection ?? '—'),
-      ('符合標準', (p) => p.standard ?? '—'),
+      ('標示方式', (p) => p.standard ?? '—'),
     ];
 
     return specs.map((spec) {

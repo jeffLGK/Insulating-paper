@@ -391,7 +391,7 @@ class _CertSearchScreenState extends State<CertSearchScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             itemCount: _results!.length,
             itemBuilder: (context, i) =>
-                _CertResultCard(product: _results![i]),
+                CertResultCard(product: _results![i]),
           ),
         ),
       ],
@@ -415,9 +415,10 @@ class _UpperCaseAlphanumFormatter extends TextInputFormatter {
 }
 
 // ── 查詢結果卡片 ─────────────────────────────────────────────────────
-class _CertResultCard extends StatelessWidget {
+@visibleForTesting
+class CertResultCard extends StatelessWidget {
   final TintProduct product;
-  const _CertResultCard({required this.product});
+  const CertResultCard({required this.product});
 
   @override
   Widget build(BuildContext context) {
@@ -457,7 +458,7 @@ class _CertResultCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    // 序號（醒目顯示）
+                    // 認證號（醒目顯示）；查詢的序號已列在清單上方
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
@@ -466,7 +467,7 @@ class _CertResultCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '序號：${product.certNumber}',
+                        '認證號：${product.certNumber}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -475,7 +476,10 @@ class _CertResultCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Row(
+                    // 標示方式文字較長，放不下時換行，避免超出畫面
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         if (product.visibleLight != null)
                           _CertChip(
@@ -483,14 +487,12 @@ class _CertResultCard extends StatelessWidget {
                             value: product.visibleLight!,
                             color: _vlColor(product.visibleLight!),
                           ),
-                        if (product.standard != null) ...[
-                          const SizedBox(width: 6),
+                        if (product.standard != null)
                           _CertChip(
-                            label: '標準',
+                            label: '標示方式',
                             value: product.standard!,
                             color: Colors.blueGrey.shade400,
                           ),
-                        ],
                       ],
                     ),
                   ],
@@ -672,7 +674,7 @@ class _CertProductDetailScreen extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    '合格標識序號：${product.certNumber}',
+                    '認證號：${product.certNumber}',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color:
@@ -720,7 +722,7 @@ class _SpecTable extends StatelessWidget {
         MapEntry('紅外線阻隔率', product.irRejection!),
       if (product.heatRejection != null)
         MapEntry('總熱能阻隔率', product.heatRejection!),
-      if (product.standard != null) MapEntry('符合標準', product.standard!),
+      if (product.standard != null) MapEntry('標示方式', product.standard!),
     ];
 
     if (rows.isEmpty) return const Text('無詳細規格資料');

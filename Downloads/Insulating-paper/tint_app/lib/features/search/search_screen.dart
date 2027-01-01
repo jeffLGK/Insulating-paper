@@ -1137,7 +1137,7 @@ class _SpecTable extends StatelessWidget {
       if (product.heatRejection != null)
         MapEntry('總熱能阻隔率', product.heatRejection!),
       if (product.standard != null)
-        MapEntry('符合標準', product.standard!),
+        MapEntry('標示方式', product.standard!),
     ];
 
     if (rows.isEmpty) {
