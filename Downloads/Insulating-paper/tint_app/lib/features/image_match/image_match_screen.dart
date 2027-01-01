@@ -20,7 +20,7 @@ class ImageMatchScreen extends ConsumerStatefulWidget {
 }
 
 class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
-  /// 防止重複觸發（double-tap / 上傳回呼重複觸發）
+  /// 防止重複觸發（double-tap / 選圖回呼重複觸發）
   bool _processing = false;
 
   // ── 權限 ──────────────────────────────────────────────────────
@@ -58,7 +58,7 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
     );
   }
 
-  // ── 裁切（僅供上傳圖片使用） ──────────────────────────────────
+  // ── 裁切（僅供相簿選圖使用） ──────────────────────────────────
 
   Future<Uint8List?> _cropImage(String sourcePath) async {
     final cropped = await ImageCropper().cropImage(
@@ -116,7 +116,7 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
     }
   }
 
-  // ── 上傳圖片流程 ───────────────────────────────────────────────
+  // ── 選擇圖片流程 ───────────────────────────────────────────────
   // 從相簿選取後，讓使用者手動裁切標貼區域。
 
   Future<void> _startUpload() async {
@@ -208,7 +208,7 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
                     SizedBox(height: 8),
                     Text(
                       '1. 拖曳取景框角落調整大小，對準隔熱紙標貼後拍照。\n'
-                      '2. 或從相簿上傳圖片並裁切標貼區域。\n'
+                      '2. 或從相簿選擇圖片並裁切標貼區域。\n'
                       '3. 系統自動 OCR 辨識文字並與認證資料庫比對，顯示前5名。\n'
                       '4. 逐一檢視後，按「符合」查看完整資料。',
                       style: TextStyle(fontSize: 13, height: 1.6),
@@ -231,10 +231,10 @@ class _ImageMatchScreenState extends ConsumerState<ImageMatchScreen> {
 
             const SizedBox(height: 12),
 
-            // 上傳按鈕
+            // 選擇圖片按鈕
             _BigButton(
               icon: Icons.photo_library_rounded,
-              label: '上傳圖片',
+              label: '選擇圖片',
               sublabel: '從相簿或檔案選取',
               color: Colors.teal,
               onTap: disabled ? null : _startUpload,
